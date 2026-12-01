@@ -123,3 +123,4 @@ Header `main.js` mendaftar semua sistem (CONFIG, BiomeSystem, StatusEffectSystem
 
 ## v7b — Rapikan statistik layar akhir (2026-12-01, permintaan ray)
 Blok statistik Game Over/Victory di `drawEndScreen` (ui.js) dirapikan jadi panel dua kolom label:nilai sejajar (Kayu/Musuh/Bangunan | Bintang run ini/Total Bintang/Run ke) + baris penuh relic & penyebab kematian; panel feats menyesuaikan tinggi panel statistik (tidak lagi kepotong). Data & teks sama persis, hanya layout. Screenshot `4-over.jpg` digenerate ulang via `?shot=over` (63.965 B) dan diperiksa visual; smoke Playwright (judul→main→gerak→jeda→game over→coba lagi) nol error; dossier exit 0; tidak ada hook tes.
+- v7c: layar judul dirapikan (2 baris fitur pendek, CARA MAIN dipersingkat + spasi lega, strip kontrol 2 baris) atas masukan ray; smoke Playwright bersih, dossier exit 0.
