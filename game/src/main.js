@@ -175,9 +175,9 @@ function stepPlay(input, dt) {
       if (p.gatherProgress >= 1) {
         p.gatherProgress = 0;
         near.hp--;
-        if (near.kind === 'tree') { p.inv.wood += 2; p.stats.woodGathered += 2; state.floaters.push({ x: near.x, y: near.y - 34, text: '+2 🪵', color: '#a5d6a7', life: 1 }); }
-        else if (near.kind === 'berry') { p.inv.berry += 2; state.floaters.push({ x: near.x, y: near.y - 34, text: '+2 🫐', color: '#ef9a9a', life: 1 }); }
-        else { p.inv.stone += 2; state.floaters.push({ x: near.x, y: near.y - 34, text: '+2 🪨', color: '#b0bec5', life: 1 }); }
+        if (near.kind === 'tree') { p.inv.wood += 2; p.stats.woodGathered += 2; state.floaters.push({ x: near.x, y: near.y - 34, text: '+2 Kayu 🪵', color: '#a5d6a7', life: 1.2 }); }
+        else if (near.kind === 'berry') { p.inv.berry += 2; state.floaters.push({ x: near.x, y: near.y - 34, text: '+2 Beri 🫐', color: '#ef9a9a', life: 1.2 }); }
+        else { p.inv.stone += 2; state.floaters.push({ x: near.x, y: near.y - 34, text: '+2 Batu 🪨', color: '#b0bec5', life: 1.2 }); }
         if (near.hp <= 0) { near.alive = false; near.respawn = 45; p.gatherTarget = null; }
         checkFeats();
       }

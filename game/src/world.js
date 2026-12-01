@@ -37,11 +37,12 @@ function scatter(rng, count, minGap, placed) {
 
 export function createWorld(rng) {
   const placed = [];
-  const trees = scatter(rng, 55, 70, placed).map((p, i) => ({ id: 't' + i, kind: 'tree', x: p.x, y: p.y, hp: 3, maxHp: 3, alive: true, respawn: 0, size: rng.range(0.85, 1.2) }));
+  // variant: variasi warna deterministik per indeks (tanpa menggeser urutan rng).
+  const trees = scatter(rng, 55, 70, placed).map((p, i) => ({ id: 't' + i, kind: 'tree', x: p.x, y: p.y, hp: 3, maxHp: 3, alive: true, respawn: 0, size: rng.range(0.85, 1.2), variant: i % 3 }));
   placed.push(...trees);
-  const berries = scatter(rng, 26, 60, placed).map((p, i) => ({ id: 'b' + i, kind: 'berry', x: p.x, y: p.y, hp: 2, maxHp: 2, alive: true, respawn: 0, size: 1 }));
+  const berries = scatter(rng, 26, 60, placed).map((p, i) => ({ id: 'b' + i, kind: 'berry', x: p.x, y: p.y, hp: 2, maxHp: 2, alive: true, respawn: 0, size: 1, variant: i % 2 }));
   placed.push(...berries);
-  const stones = scatter(rng, 30, 60, placed).map((p, i) => ({ id: 's' + i, kind: 'stone', x: p.x, y: p.y, hp: 3, maxHp: 3, alive: true, respawn: 0, size: rng.range(0.8, 1.15) }));
+  const stones = scatter(rng, 30, 60, placed).map((p, i) => ({ id: 's' + i, kind: 'stone', x: p.x, y: p.y, hp: 3, maxHp: 3, alive: true, respawn: 0, size: rng.range(0.8, 1.15), variant: i % 3 }));
   const decor = scatter(rng, 90, 40, placed).map((p) => ({ x: p.x, y: p.y, r: rng.range(4, 12) }));
   return { trees, berries, stones, decor, resources: [...trees, ...berries, ...stones] };
 }

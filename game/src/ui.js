@@ -40,7 +40,7 @@ export function drawTitle(ctx, state, best) {
   ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#ffffff';
   ctx.fillText('Survive 7 nights — gather, craft & build by day, hold the fire against 3 wolf kinds by night', VIEW.width / 2, 126);
   ctx.font = `15px ${FONT}`;
-  ctx.fillText('8 crafts  •  8 feats  •  3 difficulties  •  Alpha boss nights 3/5/7  •  Final storm night  •  Endless mode', VIEW.width / 2, 150);
+  ctx.fillText('8 crafts  •  8 feats  •  3 difficulties  •  Alpha boss nights 3/5/7  •  Storm night 7  •  Minimap  •  Endless mode', VIEW.width / 2, 150);
   // Cara main.
   ctx.fillStyle = PALETTE.panel;
   roundRect(ctx, VIEW.width / 2 - 330, 172, 660, 168, 12); ctx.fill();

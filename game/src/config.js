@@ -46,9 +46,9 @@ export const WOLF_KINDS = {
 };
 
 export const PALETTE = {
-  water: '#1d6f8f', waterDeep: '#14536e', sand: '#e8d5a3', grass: '#7ec850', grassDark: '#5aa63a',
-  tree: '#2e7d32', treeLight: '#43a047', trunk: '#6d4c2f', stone: '#9e9e9e', stoneDark: '#757575',
-  berry: '#e53935', player: '#ffca28', playerDark: '#f57f17', fire: '#ff7043', fireCore: '#ffd54f',
+  water: '#1d6f8f', waterDeep: '#14536e', waterFoam: 'rgba(220,245,255,0.75)', sand: '#e8d5a3', grass: '#7ec850', grassDark: '#5aa63a',
+  tree: '#2e7d32', treeLight: '#43a047', treeDark: '#1b5e20', treeGold: '#7cb342', trunk: '#6d4c2f', stone: '#9e9e9e', stoneDark: '#757575', stoneLight: '#cfd8dc',
+  berry: '#e53935', berryDark: '#c62828', flower: '#f48fb1', flowerAlt: '#fff176', player: '#ffca28', playerDark: '#f57f17', fire: '#ff7043', fireCore: '#ffd54f', fireGlow: 'rgba(255,150,60,0.28)',
   night: 'rgba(8,12,40,0.62)', panel: 'rgba(20,26,34,0.92)', panelBorder: '#ffb300',
   text: '#ffffff', muted: '#b0bec5', health: '#ef5350', hunger: '#ffa726', good: '#66bb6a',
 };
