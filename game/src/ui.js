@@ -61,11 +61,10 @@ export function drawTitle(ctx, state, best) {
   ctx.fillStyle = '#ffd54f';
   ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 96);
   ctx.shadowBlur = 0;
-  ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#ffffff';
-  ctx.fillText('Survive 7 nights — gather, craft & build by day, hold the fire against 8 enemy kinds by night', VIEW.width / 2, 124);
-  ctx.font = `15px ${FONT}`;
-  ctx.fillText('16 crafts (3-tier tech tree)  •  14 feats  •  8 relics  •  10 workshop upgrades  •  3 biomes  •  Daily quests', VIEW.width / 2, 146);
-  ctx.fillText('Boss Beruang Raja night 7  •  Status effects  •  Weather & trader  •  Dodge & telegraphs  •  Endless  •  Touch controls', VIEW.width / 2, 166);
+  ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#ffffff';
+  ctx.fillText('Survive 7 nights — gather, craft & build by day, fight 8 enemy kinds by night', VIEW.width / 2, 122);
+  ctx.font = `14px ${FONT}`; ctx.fillStyle = '#e8f6ff';
+  ctx.fillText('16 crafts  •  14 feats  •  8 relics  •  10 upgrades  •  3 biomes  •  Boss night 7  •  Endless', VIEW.width / 2, 146);
   // Tombol Workshop pojok kanan atas + saldo Bintang.
   ctx.fillStyle = 'rgba(20,26,34,0.92)';
   roundRect(ctx, VIEW.width - 216, 14, 202, 46, 10); ctx.fill();
@@ -75,25 +74,25 @@ export function drawTitle(ctx, state, best) {
   ctx.fillText(`🔨 WORKSHOP (T)  ⭐ ${state.meta ? state.meta.stars : 0}`, VIEW.width - 115, 43);
   // Cara main.
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, VIEW.width / 2 - 330, 178, 660, 162, 12); ctx.fill();
+  roundRect(ctx, VIEW.width / 2 - 320, 162, 640, 172, 12); ctx.fill();
   ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 2;
-  roundRect(ctx, VIEW.width / 2 - 330, 178, 660, 162, 12); ctx.stroke();
+  roundRect(ctx, VIEW.width / 2 - 320, 162, 640, 172, 12); ctx.stroke();
   ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#ffd54f';
-  ctx.fillText('CARA MAIN', VIEW.width / 2, 204);
+  ctx.fillText('CARA MAIN', VIEW.width / 2, 190);
   ctx.font = `14px ${FONT}`; ctx.fillStyle = '#ffffff';
   const lines = [
-    '☀ Siang: WASD gerak, tahan E untuk gather. B = craft/bangun, T = Workshop permanen.',
-    '🔥 Bangun Api Unggun dulu! Isi ulang kayunya (E di dekat api) supaya tidak padam.',
-    '🌙 Malam: serigala, kelelawar, ular, golem & beruang datang! SPACE serang, SHIFT hindar.',
-    '⛰ Jelajahi 3 biome: Gunung punya Besi untuk senjata tier atas, Rawa banyak beri.',
-    '👑 Malam ke-7: Boss BERUANG RAJA + BADAI! Bertahan 7 malam untuk menang!',
+    '☀ Siang: WASD gerak, tahan E untuk gather, B untuk craft.',
+    '🔥 Bangun Api Unggun dulu, isi kayunya agar tidak padam.',
+    '🌙 Malam: musuh datang! SPACE serang, SHIFT hindar.',
+    '⛰ Jelajahi 3 biome: Gunung punya Besi, Rawa banyak beri.',
+    '👑 Malam ke-7: Boss BERUANG RAJA + BADAI — bertahan untuk menang!',
   ];
-  lines.forEach((l, i) => ctx.fillText(l, VIEW.width / 2, 228 + i * 23));
+  lines.forEach((l, i) => ctx.fillText(l, VIEW.width / 2, 218 + i * 25));
   // Pilihan kesulitan.
   ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#ffffff';
-  ctx.fillText('TINGKAT KESULITAN (klik atau tombol 1/2/3):', VIEW.width / 2, 374);
+  ctx.fillText('TINGKAT KESULITAN (klik atau tombol 1/2/3):', VIEW.width / 2, 362);
   DIFFICULTIES.forEach((d, i) => {
-    const x = VIEW.width / 2 - 315 + i * 215, y = 388, w = 200, h = 62;
+    const x = VIEW.width / 2 - 315 + i * 215, y = 376, w = 200, h = 60;
     const sel = state.difficulty.id === d.id;
     ctx.fillStyle = sel ? '#ffb300' : 'rgba(20,26,34,0.9)';
     roundRect(ctx, x, y, w, h, 10); ctx.fill();
@@ -107,19 +106,20 @@ export function drawTitle(ctx, state, best) {
   });
   // Tombol mulai.
   ctx.fillStyle = '#43a047';
-  roundRect(ctx, VIEW.width / 2 - 150, 472, 300, 56, 12); ctx.fill();
+  roundRect(ctx, VIEW.width / 2 - 150, 452, 300, 56, 12); ctx.fill();
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-  roundRect(ctx, VIEW.width / 2 - 150, 472, 300, 56, 12); ctx.stroke();
+  roundRect(ctx, VIEW.width / 2 - 150, 452, 300, 56, 12); ctx.stroke();
   ctx.fillStyle = '#ffffff'; ctx.font = `bold 24px ${FONT}`;
-  ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 509);
+  ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 489);
   ctx.font = `14px ${FONT}`;
-  ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 558);
+  ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 534);
   // Petunjuk kontrol: HP/tablet dapat petunjuk sentuh, desktop dapat strip kontrol lengkap.
   ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#ffe082';
   if (isTouchDevice) {
-    ctx.fillText('📱 Di HP: joystick + tombol sentuh (SERANG / AMBIL / CRAFT) muncul otomatis saat bermain', VIEW.width / 2, 582);
+    ctx.fillText('📱 Di HP: joystick + tombol sentuh muncul otomatis saat bermain', VIEW.width / 2, 562);
   } else {
-    ctx.fillText('🎮 WASD Gerak  •  E Gather  •  SPACE Serang  •  SHIFT Hindar  •  Q/R/F Makan & Sembuh  •  B Craft  •  T Workshop  •  M Suara  •  P Jeda', VIEW.width / 2, 582);
+    ctx.fillText('🎮 WASD Gerak  •  E Gather  •  SPACE Serang  •  SHIFT Hindar  •  B Craft  •  T Workshop', VIEW.width / 2, 560);
+    ctx.fillText('Q/R/F Makan & Sembuh  •  M Suara  •  P Jeda', VIEW.width / 2, 582);
   }
 }
 
@@ -127,10 +127,10 @@ export function titleClick(state, mx, my) {
   // Mengembalikan 'start' bila tombol mulai diklik; memilih kesulitan bila kartu diklik.
   if (mx >= VIEW.width - 216 && mx <= VIEW.width - 14 && my >= 14 && my <= 60) return 'workshop';
   for (let i = 0; i < DIFFICULTIES.length; i++) {
-    const x = VIEW.width / 2 - 315 + i * 215, y = 388, w = 200, h = 62;
+    const x = VIEW.width / 2 - 315 + i * 215, y = 376, w = 200, h = 60;
     if (mx >= x && mx <= x + w && my >= y && my <= y + h) { state.difficulty = DIFFICULTIES[i]; return 'difficulty'; }
   }
-  if (mx >= VIEW.width / 2 - 150 && mx <= VIEW.width / 2 + 150 && my >= 472 && my <= 528) return 'start';
+  if (mx >= VIEW.width / 2 - 150 && mx <= VIEW.width / 2 + 150 && my >= 452 && my <= 508) return 'start';
   return null;
 }
 
