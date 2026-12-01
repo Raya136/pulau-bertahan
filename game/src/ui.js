@@ -45,85 +45,94 @@ export function canAfford(player, craft) {
     && ((player.inv.iron || 0) >= (craft.cost.iron || 0));
 }
 
+// Palet kalem khusus layar judul (v7g, permintaan ray): hijau sage redup + krem +
+// satu aksen emas hangat lembut. Sengaja lokal di sini supaya warna gameplay tidak berubah.
+const TITLE_COLORS = {
+  bg: '#2e4038', // latar hijau hutan redup
+  sand: '#dcc9a0', // pasir lembut
+  grass: '#74a35e', // rumput sage
+  title: '#f0dcab', // judul krem-emas hangat (tanpa glow keras)
+  cream: '#f3ead8', // teks utama krem
+  creamMuted: '#d8cdb4', // teks sekunder krem redup
+  accent: '#c9a959', // aksen emas hangat (border/terpilih)
+  accentSoft: '#e8cf8a', // emas lembut untuk teks aksen
+  panel: 'rgba(28,38,34,0.92)', // panel hijau gelap redup
+  panelBorder: '#8a7f5c', // border panel cokelat-emas redup
+  btnIdle: 'rgba(28,38,34,0.9)',
+  btnIdleBorder: '#6b7a6e',
+  btnSel: '#c9a959',
+  btnSelText: '#2e2a1e',
+  start: '#4e7a52', // tombol mulai hijau sage
+};
+
 export function drawTitle(ctx, state, best) {
   // Latar pulau mini sebagai backdrop judul.
-  ctx.fillStyle = '#14536e'; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
-  ctx.fillStyle = '#e8d5a3';
+  ctx.fillStyle = TITLE_COLORS.bg; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  ctx.fillStyle = TITLE_COLORS.sand;
   ctx.beginPath(); ctx.ellipse(VIEW.width / 2, 330, 420, 210, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7ec850';
+  ctx.fillStyle = TITLE_COLORS.grass;
   ctx.beginPath(); ctx.ellipse(VIEW.width / 2, 330, 380, 185, 0, 0, Math.PI * 2); ctx.fill();
   ctx.textAlign = 'center';
-  ctx.font = `bold 56px ${FONT}`;
-  ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 8;
+  ctx.font = `bold 54px ${FONT}`;
+  ctx.strokeStyle = 'rgba(30,42,36,0.45)'; ctx.lineWidth = 5;
   ctx.strokeText('PULAU BERTAHAN', VIEW.width / 2, 96);
-  // Glow hangat di belakang judul supaya lebih menonjol di atas pulau.
-  ctx.shadowColor = 'rgba(255,170,40,0.6)'; ctx.shadowBlur = 20;
-  ctx.fillStyle = '#ffd54f';
+  ctx.fillStyle = TITLE_COLORS.title;
   ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 96);
-  ctx.shadowBlur = 0;
-  ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#ffffff';
+  ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = TITLE_COLORS.cream;
   ctx.fillText('Survive 7 nights — gather, craft & build by day, fight 8 enemy kinds by night', VIEW.width / 2, 122);
-  ctx.font = `14px ${FONT}`; ctx.fillStyle = '#e8f6ff';
+  ctx.font = `14px ${FONT}`; ctx.fillStyle = TITLE_COLORS.creamMuted;
+  // Outline lembut: baris ini melintasi tepi pasir pulau, supaya tetap terbaca di dua latar.
+  ctx.strokeStyle = 'rgba(30,42,36,0.55)'; ctx.lineWidth = 3;
+  ctx.strokeText('16 crafts  •  14 feats  •  8 relics  •  10 upgrades  •  3 biomes  •  Boss night 7  •  Endless', VIEW.width / 2, 146);
   ctx.fillText('16 crafts  •  14 feats  •  8 relics  •  10 upgrades  •  3 biomes  •  Boss night 7  •  Endless', VIEW.width / 2, 146);
   // Tombol Tutorial pojok kiri atas (v7e): panduan langkah sebelum bermain.
-  ctx.fillStyle = 'rgba(20,26,34,0.92)';
+  ctx.fillStyle = TITLE_COLORS.panel;
   roundRect(ctx, 14, 14, 190, 46, 10); ctx.fill();
-  ctx.strokeStyle = '#81d4fa'; ctx.lineWidth = 2;
+  ctx.strokeStyle = TITLE_COLORS.accent; ctx.lineWidth = 2;
   roundRect(ctx, 14, 14, 190, 46, 10); ctx.stroke();
-  ctx.fillStyle = '#b3e5fc'; ctx.font = `bold 16px ${FONT}`;
+  ctx.fillStyle = TITLE_COLORS.cream; ctx.font = `bold 16px ${FONT}`;
   ctx.fillText('📖 TUTORIAL (H)', 109, 43);
   // Tombol Workshop pojok kanan atas + saldo Bintang.
-  ctx.fillStyle = 'rgba(20,26,34,0.92)';
+  ctx.fillStyle = TITLE_COLORS.panel;
   roundRect(ctx, VIEW.width - 216, 14, 202, 46, 10); ctx.fill();
-  ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 2;
+  ctx.strokeStyle = TITLE_COLORS.accent; ctx.lineWidth = 2;
   roundRect(ctx, VIEW.width - 216, 14, 202, 46, 10); ctx.stroke();
-  ctx.fillStyle = '#ffd54f'; ctx.font = `bold 16px ${FONT}`;
+  ctx.fillStyle = TITLE_COLORS.accentSoft; ctx.font = `bold 16px ${FONT}`;
   ctx.fillText(`🔨 WORKSHOP (T)  ⭐ ${state.meta ? state.meta.stars : 0}`, VIEW.width - 115, 43);
-  // Cara main.
-  ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, VIEW.width / 2 - 320, 162, 640, 172, 12); ctx.fill();
-  ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 2;
-  roundRect(ctx, VIEW.width / 2 - 320, 162, 640, 172, 12); ctx.stroke();
-  ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#ffd54f';
-  ctx.fillText('CARA MAIN', VIEW.width / 2, 190);
-  ctx.font = `14px ${FONT}`; ctx.fillStyle = '#ffffff';
-  const lines = [
-    '☀ Siang: WASD gerak, tahan E untuk gather, B untuk craft.',
-    '🔥 Bangun Api Unggun dulu, isi kayunya agar tidak padam.',
-    '🌙 Malam: musuh datang! SPACE serang, SHIFT hindar.',
-    '⛰ Jelajahi 3 biome: Gunung punya Besi, Rawa banyak beri.',
-    '👑 Malam ke-7: Boss BERUANG RAJA + BADAI — bertahan untuk menang!',
-  ];
-  lines.forEach((l, i) => ctx.fillText(l, VIEW.width / 2, 218 + i * 25));
+  // Panel "CARA MAIN" dihapus dari layar judul (v7g, permintaan ray): cara bermain
+  // sekarang tercakup panel Tutorial. Tombol mulai naik mengisi ruang bekas panel,
+  // di atas pilihan kesulitan.
+  // Tombol mulai.
+  ctx.fillStyle = TITLE_COLORS.start;
+  roundRect(ctx, VIEW.width / 2 - 150, 180, 300, 56, 12); ctx.fill();
+  ctx.strokeStyle = TITLE_COLORS.cream; ctx.lineWidth = 3;
+  roundRect(ctx, VIEW.width / 2 - 150, 180, 300, 56, 12); ctx.stroke();
+  ctx.fillStyle = TITLE_COLORS.cream; ctx.font = `bold 24px ${FONT}`;
+  ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 217);
   // Pilihan kesulitan.
-  ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#ffffff';
-  ctx.fillText('TINGKAT KESULITAN (klik atau tombol 1/2/3):', VIEW.width / 2, 362);
+  ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = TITLE_COLORS.cream;
+  ctx.fillText('TINGKAT KESULITAN (klik atau tombol 1/2/3):', VIEW.width / 2, 278);
   DIFFICULTIES.forEach((d, i) => {
-    const x = VIEW.width / 2 - 315 + i * 215, y = 376, w = 200, h = 60;
+    const x = VIEW.width / 2 - 315 + i * 215, y = 292, w = 200, h = 60;
     const sel = state.difficulty.id === d.id;
-    ctx.fillStyle = sel ? '#ffb300' : 'rgba(20,26,34,0.9)';
+    ctx.fillStyle = sel ? TITLE_COLORS.btnSel : TITLE_COLORS.btnIdle;
     roundRect(ctx, x, y, w, h, 10); ctx.fill();
-    ctx.strokeStyle = sel ? '#ffffff' : '#607d8b'; ctx.lineWidth = sel ? 3 : 2;
+    ctx.strokeStyle = sel ? TITLE_COLORS.cream : TITLE_COLORS.btnIdleBorder; ctx.lineWidth = sel ? 3 : 2;
     roundRect(ctx, x, y, w, h, 10); ctx.stroke();
-    ctx.fillStyle = sel ? '#263238' : '#ffffff';
+    ctx.fillStyle = sel ? TITLE_COLORS.btnSelText : TITLE_COLORS.cream;
     ctx.font = `bold 18px ${FONT}`;
     ctx.fillText(`${i + 1}. ${d.name}`, x + w / 2, y + 26);
     ctx.font = `11px ${FONT}`;
     ctx.fillText(d.desc, x + w / 2, y + 46);
   });
-  // Tombol mulai.
-  ctx.fillStyle = '#43a047';
-  roundRect(ctx, VIEW.width / 2 - 150, 452, 300, 56, 12); ctx.fill();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-  roundRect(ctx, VIEW.width / 2 - 150, 452, 300, 56, 12); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.font = `bold 24px ${FONT}`;
-  ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 489);
-  ctx.font = `14px ${FONT}`;
-  ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 534);
+  ctx.font = `14px ${FONT}`; ctx.fillStyle = TITLE_COLORS.cream;
+  ctx.strokeStyle = 'rgba(30,42,36,0.55)'; ctx.lineWidth = 3;
+  ctx.strokeText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 384);
+  ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 384);
   // Petunjuk sentuh hanya di HP/tablet; strip kontrol desktop di layar judul dihapus (v7f, permintaan ray).
   if (isTouchDevice) {
-    ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#ffe082';
-    ctx.fillText('📱 Di HP: joystick + tombol sentuh muncul otomatis saat bermain', VIEW.width / 2, 562);
+    ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = TITLE_COLORS.accentSoft;
+    ctx.fillText('📱 Di HP: joystick + tombol sentuh muncul otomatis saat bermain', VIEW.width / 2, 412);
   }
 }
 
@@ -132,10 +141,10 @@ export function titleClick(state, mx, my) {
   if (mx >= 14 && mx <= 204 && my >= 14 && my <= 60) return 'tutorial';
   if (mx >= VIEW.width - 216 && mx <= VIEW.width - 14 && my >= 14 && my <= 60) return 'workshop';
   for (let i = 0; i < DIFFICULTIES.length; i++) {
-    const x = VIEW.width / 2 - 315 + i * 215, y = 376, w = 200, h = 60;
+    const x = VIEW.width / 2 - 315 + i * 215, y = 292, w = 200, h = 60;
     if (mx >= x && mx <= x + w && my >= y && my <= y + h) { state.difficulty = DIFFICULTIES[i]; return 'difficulty'; }
   }
-  if (mx >= VIEW.width / 2 - 150 && mx <= VIEW.width / 2 + 150 && my >= 452 && my <= 508) return 'start';
+  if (mx >= VIEW.width / 2 - 150 && mx <= VIEW.width / 2 + 150 && my >= 180 && my <= 236) return 'start';
   return null;
 }
 
