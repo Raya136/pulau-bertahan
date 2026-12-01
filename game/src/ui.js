@@ -73,18 +73,21 @@ export function drawTitle(ctx, state, best) {
   ctx.fillStyle = TITLE_COLORS.grass;
   ctx.beginPath(); ctx.ellipse(VIEW.width / 2, 330, 380, 185, 0, 0, Math.PI * 2); ctx.fill();
   ctx.textAlign = 'center';
-  // Komposisi vertikal (v7j, permintaan ray): blok judul dinaikkan (~118), lalu tombol
+  // Komposisi vertikal (v7j, permintaan ray): blok judul dinaikkan, lalu tombol
   // mulai + kesulitan + rekor dipusatkan di bawahnya (~236–434) — seimbang di seluruh layar.
+  // v7l (permintaan ray): judul+subtitle dinaikkan lagi (y 80/106) supaya sejajar di
+  // tengah antara tombol Tutorial & Workshop dan tidak menyentuh pita pasir oval pulau
+  // (tepi atas pasir di tengah layar y≈120).
   ctx.font = `bold 54px ${FONT}`;
   ctx.strokeStyle = 'rgba(30,42,36,0.45)'; ctx.lineWidth = 5;
-  ctx.strokeText('PULAU BERTAHAN', VIEW.width / 2, 118);
+  ctx.strokeText('PULAU BERTAHAN', VIEW.width / 2, 80);
   ctx.fillStyle = TITLE_COLORS.title;
-  ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 118);
+  ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 80);
   // Subtitle tunggal (v7h, permintaan ray): blok judul disederhanakan, tanpa baris info fitur.
   ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = TITLE_COLORS.cream;
   ctx.strokeStyle = 'rgba(30,42,36,0.55)'; ctx.lineWidth = 3;
-  ctx.strokeText('SURVIVE 7 NIGHT', VIEW.width / 2, 150);
-  ctx.fillText('SURVIVE 7 NIGHT', VIEW.width / 2, 150);
+  ctx.strokeText('SURVIVE 7 NIGHT', VIEW.width / 2, 106);
+  ctx.fillText('SURVIVE 7 NIGHT', VIEW.width / 2, 106);
   // Tombol Tutorial pojok kiri atas (v7e): panduan langkah sebelum bermain.
   ctx.fillStyle = TITLE_COLORS.panel;
   roundRect(ctx, 14, 14, 190, 46, 10); ctx.fill();
