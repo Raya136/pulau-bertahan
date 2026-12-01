@@ -1,4 +1,5 @@
-// Meta progression permanen: Bintang (mata uang) + level upgrade Workshop.
+// SaveSystem + WorkshopSystem (data): meta progression permanen — Bintang
+// (mata uang) + level 10 upgrade Workshop + resep terbuka + rekor + telemetri.
 // Disimpan di localStorage, berlaku lintas run. Bintang didapat dari: malam
 // terlewati (+1), feat pertama kali seumur akun (+1), misi harian selesai (+1).
 //
@@ -41,6 +42,7 @@ function readOldBest() {
   try { return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0; } catch { return 0; }
 }
 
+/** Muat save dari localStorage + migrasi format lama (progres tidak pernah dihapus). */
 export function loadMeta() {
   const meta = defaultMeta();
   try {

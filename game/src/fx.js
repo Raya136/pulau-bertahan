@@ -1,5 +1,5 @@
 // Efek partikel (Fase 1): debu gather, percikan hit, bara api unggun, ledakan
-// kecil saat musuh kalah. Partikel disimpan di state.particles, dibatasi jumlahnya
+// kecil saat musuh kalah. Partikel disimpan di state.particles, dibatasi 320
 // supaya tetap 60 FPS. Digambar di atas dunia, di bawah teks melayang.
 
 const MAX_PARTICLES = 320;

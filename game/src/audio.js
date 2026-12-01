@@ -1,5 +1,5 @@
-// Audio prosedural Web Audio API (Fase 1): semua SFX + ambience siang/malam
-// dibuat dari osilator & noise — tanpa file eksternal, jalan offline.
+// AudioEngine: audio prosedural Web Audio API (Fase 1) — semua SFX + ambience
+// siang/malam dibuat dari osilator & noise, tanpa file eksternal, jalan offline.
 // Konteks audio baru dibuat setelah gestur pertama pengguna (kebijakan autoplay
 // browser); semua fungsi aman dipanggil kapan pun (no-op bila konteks belum ada).
 // Preferensi mute/volume disimpan di save berversi (meta.settings, Fase 4).

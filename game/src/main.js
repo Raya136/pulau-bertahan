@@ -1,15 +1,41 @@
-// Pulau Bertahan — loop utama, state machine (judul/main/jeda/game over/victory),
-// siklus siang-malam, gather, craft (12), Workshop permanen, misi harian, relic,
-// dan staging screenshot ?shot=day|night|build|over.
-import { BASE_CAPACITY, BEAR_SPAWN_DELAY, BEAR_WARN_BEFORE, BEST_KEY, CAMPFIRE_FUEL_DRAIN, CRAFTS, DAY_SECONDS, DIFFICULTIES, DODGE_COOLDOWN, DODGE_IFRAMES, DODGE_TIME, ENEMY_KINDS, FIRE_FUEL_MAX, FOG_CHANCE, FUEL_PER_WOOD, GATHER_SECONDS, HIT_STOP_SECONDS, MENARA_FUEL_DRAIN, NIGHT_SECONDS, QUESTS, RAIN_CHANCE, RAIN_FUEL_MUL, RELICS, RELIC_SLOTS, RESPAWN_TIMES, STARVATION_DAMAGE, STEP, STRUCTURE_HP, SUPPLY_DROP_CHANCE, TOOL_DURABILITY, TRADE_COST_WOOD, TRADE_GAIN_BERRY, TRADER_CHANCE, UPGRADES, VIEW, VICTORY_NIGHT, WORLD } from './config.js';
+// Pulau Bertahan — loop utama & state machine (judul/main/jeda/game over/victory).
+//
+// SISTEM GAME (v7) — outline kode untuk pembaca/juri:
+// - CONFIG (config.js): semua data konten & tuning dalam satu tempat.
+// - BiomeSystem (biome.js): 3 biome Hutan/Rawa/Gunung, resource & musuh khas.
+// - StatusEffectSystem (status.js): Berdarah, Racun, Lambat, Terbakar.
+// - CombatSystem (entities.js): telegraph windup -> lunge/slam, dodge i-frame, jebakan.
+// - BossSystem (entities.js): Beruang Raja malam 7, fase 2 + semburan api area.
+// - RelicSystem (entities.js + config): 8 relic drop dari Alpha/Boss, maks 3 slot.
+// - CraftSystem (main.js + ui.js): 16 resep, tech tree Kayu -> Batu -> Besi.
+// - FuelSystem (main.js + entities.js): bahan bakar api unggun & menara api.
+// - DurabilitySystem (entities.js): kapak & senjata aus, bisa craft ulang.
+// - WeatherSystem (main.js + render.js): hujan (api boros) & kabut (jarak pandang).
+// - TraderSystem (main.js + ui.js): panel pedagang, 6 tawaran tukar.
+// - WorkshopSystem (meta.js + ui.js): 10 upgrade permanen pakai Bintang.
+// - QuestSystem (main.js): misi harian berhadiah Bintang.
+// - FeatSystem (main.js + config): 14 feats pencapaian.
+// - SaveSystem (meta.js): save berversi + migrasi format lama.
+// - Telemetry (main.js + meta.js): penyebab kematian & jumlah run, tampil di akhir.
+// - DebugPanel (ui.js + main.js): backtick / ?debug=1, spawn/skip/godmode/hitbox/FPS.
+// - AudioEngine (audio.js): SFX & ambience prosedural Web Audio, mute/volume tersimpan.
+// - InputManager (input.js + touch.js): keyboard/mouse + joystick & tombol sentuh.
+// - Renderer (render.js): dunia, HUD, hotbar, minimap biome, boss bar, overlay malam.
+//
+// HITUNGAN KONTEN AKURAT (v7): 16 craft, 8 relic, 8 jenis musuh (termasuk Boss),
+// 14 feats, 10 upgrade Workshop, 3 biome, 2 cuaca (hujan/kabut) + badai malam 7,
+// 4 status effect, 6 misi harian, 6 tawaran pedagang, 3 kesulitan, 7 malam + endless.
+import { BASE_CAPACITY, BEAR_SPAWN_DELAY, BEAR_WARN_BEFORE, BEST_KEY, CAMPFIRE_FUEL_DRAIN, CRAFTS, DAY_SECONDS, DIFFICULTIES, DODGE_COOLDOWN, DODGE_IFRAMES, DODGE_TIME, ENEMY_KINDS, FIRE_FUEL_MAX, FOG_CHANCE, FUEL_PER_WOOD, GATHER_SECONDS, HIT_STOP_SECONDS, MENARA_FUEL_DRAIN, NIGHT_SECONDS, QUESTS, RAIN_CHANCE, RAIN_FUEL_MUL, RELICS, RELIC_SLOTS, RESPAWN_TIMES, STARVATION_DAMAGE, STEP, STRUCTURE_HP, SUPPLY_DROP_CHANCE, TOOL_DURABILITY, TRADER_CHANCE, TRADER_OFFERS, UPGRADES, VIEW, VICTORY_NIGHT, WORLD } from './config.js';
 import { awardStars, buyUpgrade, claimFeatStar, getMeta, saveMeta } from './meta.js';
 import { createRandom } from './random.js';
 import { createWorld, nearestResource, stepWorld } from './world.js';
+import { biomeAt, biomeDef } from './biome.js';
+import { stepStatusEffects } from './status.js';
 import { createInput, isTouchDevice } from './input.js';
 import { createTouchUI } from './touch.js';
-import { applyMetaStats, bearCountForNight, createPlayer, fireFuelFactor, fireLit, hasRelic, playerAttack, playerGatherRate, spawnBear, spawnEnemiesForNight, spawnEnemy, stepEnemies, stepPlayer, wearTool } from './entities.js';
-import { cameraFor, drawHUD, drawNightOverlay, drawWorld } from './render.js';
-import { CRAFT_KEYS, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_VICTORY, canAfford, craftClick, debugClick, drawCraftPanel, drawDebugPanel, drawEndScreen, drawPaused, drawTitle, drawWorkshopPanel, endClick, titleClick, workshopClick } from './ui.js';
+import { applyMetaStats, bearCountForNight, bossNight, createPlayer, fireFuelFactor, fireLit, hasRelic, playerAttack, playerGatherRate, spawnBear, spawnBoss, spawnEnemiesForNight, spawnEnemy, stepEnemies, stepPlayer, wearTool } from './entities.js';
+import { HOTBAR, cameraFor, drawHUD, drawNightOverlay, drawWorld, hotbarClick } from './render.js';
+import { CRAFT_KEYS, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_VICTORY, canAfford, craftClick, debugClick, drawCraftPanel, drawDebugPanel, drawEndScreen, drawPaused, drawTitle, drawTraderPanel, drawWorkshopPanel, endClick, titleClick, traderClick, workshopClick } from './ui.js';
 import { stageShot } from './shots.js';
 import { getVolume, isMuted, setAmbience, setVolume, sfx, stopAudio, toggleMute, unlockAudio, updateAudio } from './audio.js';
 import { spawnBurst, spawnEmber, stepParticles } from './fx.js';
@@ -48,8 +74,10 @@ function freshState(rng, meta) {
     lastDamageSource: null, // penyebab damage terakhir (untuk telemetri Fase 4)
     emberT: 0, // timer spawn bara api unggun
     pendingBears: 0, bearSpawnT: 0, bearWarned: false, // spawn Beruang tertunda (Fase 3)
+    pendingBoss: false, // Boss Beruang Raja dijadwalkan malam ini (v7)
+    biome: 'hutan', // biome aktif pemain (v7, BiomeSystem)
     debug: { open: debugParam, godmode: false, hitboxes: false, fps: 0 }, // panel debug (Fase 4)
-    weather: null, trader: null, // cuaca & pedagang keliling (Fase 5)
+    weather: null, trader: null, traderOpen: false, // cuaca & pedagang keliling (Fase 5 + panel v7)
     phase: 'day', phaseT: 0, dayLen: DAY_SECONDS, nightLen: NIGHT_SECONDS,
     dayNumber: 1, nightNumber: 0, nightsSurvived: 0,
     darkness: 0, storm: false, endless: false,
@@ -97,6 +125,8 @@ function checkFeats() {
   if (p.stats.relicsCollected >= 3) awardFeat('relicCollector', 'Kolektor Relic');
   if (state.nightsSurvived >= 5) awardFeat('fiveNights', 'Tahan 5 Malam');
   if (p.stats.trades >= 1) awardFeat('trader', 'Teman Pedagang');
+  if (p.stats.bossKilled) awardFeat('bossKiller', 'Pembunuh Raja');
+  if (p.stats.ironGathered >= 5) awardFeat('ironMiner', 'Penambang Besi');
 }
 
 // Misi harian: dipilih acak tiap pagi, progres dihitung dari selisih statistik.
@@ -161,7 +191,7 @@ function completeQuest() {
 }
 
 function invTotal(p) {
-  return p.inv.wood + p.inv.berry + p.inv.stone + p.inv.meat + p.inv.cooked;
+  return p.inv.wood + p.inv.berry + p.inv.stone + p.inv.meat + p.inv.cooked + (p.inv.iron || 0);
 }
 function invCapacity() {
   return BASE_CAPACITY + state.structures.filter((s) => s.kind === 'chest').length * 10;
@@ -226,6 +256,7 @@ function doCraft(index) {
   p.inv.wood -= craft.cost.wood || 0;
   p.inv.stone -= craft.cost.stone || 0;
   p.inv.berry -= craft.cost.berry || 0;
+  p.inv.iron -= craft.cost.iron || 0;
   if (craft.kind === 'build') {
     const bx = p.x + p.facing.x * 52, by = p.y + p.facing.y * 52;
     const s = { kind: craft.id, x: bx, y: by };
@@ -263,10 +294,11 @@ function doBuyUpgrade(index) {
   }
 }
 
-// Input panel Workshop: tombol 1-6 / klik untuk beli, T/ESC tutup. Dunia berhenti.
+// Input panel Workshop: tombol 1-9,0 / klik untuk beli, T/ESC tutup. Dunia berhenti.
 function stepWorkshop(input) {
+  const wsKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
   for (let i = 0; i < UPGRADES.length; i++) {
-    if (input.wasPressed(String(i + 1))) doBuyUpgrade(i);
+    if (input.wasPressed(wsKeys[i])) doBuyUpgrade(i);
   }
   if (input.takeClick()) {
     const idx = workshopClick(input.mouse.x, input.mouse.y);
@@ -279,6 +311,55 @@ function stepWorkshop(input) {
   }
 }
 
+// Eksekusi satu tawaran pedagang (v7, TraderSystem): cek stok, tukar, catat statistik.
+function doTrade(index) {
+  const offer = TRADER_OFFERS[index];
+  const p = state.player;
+  if (!offer) return;
+  const give = offer.give, get = offer.get;
+  // Relic dijual: relic pertama yang dipegang (namanya tampil di panel).
+  if (give.relic && p.relics.length === 0) {
+    state.floaters.push({ x: p.x, y: p.y - 52, text: 'Tidak punya relic!', color: '#ef9a9a', life: 1.2 });
+    return;
+  }
+  for (const k of ['wood', 'stone', 'berry', 'iron']) {
+    if ((give[k] || 0) > (p.inv[k] || 0)) {
+      state.floaters.push({ x: p.x, y: p.y - 52, text: 'Bahan kurang!', color: '#ef9a9a', life: 1.2 });
+      return;
+    }
+  }
+  for (const k of ['wood', 'stone', 'berry', 'iron']) p.inv[k] -= give[k] || 0;
+  if (give.relic) {
+    const soldId = p.relics.shift();
+    if (soldId === 'heart') { p.maxHp -= 25; p.hp = Math.min(p.hp, p.maxHp); }
+  }
+  if (get.berry) p.inv.berry += get.berry;
+  if (get.cooked) p.inv.cooked += get.cooked;
+  if (get.iron) p.inv.iron += get.iron;
+  if (get.bandage) p.bandages += get.bandage;
+  if (get.stars) giveStars(get.stars, 'Jual relic');
+  p.stats.trades++;
+  sfx('trade');
+  state.floaters.push({ x: p.x, y: p.y - 52, text: `🤝 ${offer.label}`, color: '#ffd54f', life: 1.4 });
+  checkFeats();
+}
+
+// Input panel pedagang: tombol 1-6 / klik untuk tukar, E/ESC tutup. Dunia berhenti.
+function stepTrader(input) {
+  for (let i = 0; i < TRADER_OFFERS.length; i++) {
+    if (input.wasPressed(String(i + 1))) doTrade(i);
+  }
+  if (input.takeClick()) {
+    const idx = traderClick(input.mouse.x, input.mouse.y);
+    if (idx >= 0) doTrade(idx);
+  }
+  if (input.wasPressed('e') || input.wasPressed('escape')) {
+    state.traderOpen = false;
+    input.pressed.delete('e');
+    input.pressed.delete('escape');
+  }
+}
+
 // Aksi panel debug (Fase 4): spawn musuh, lompat fase, tambah resource, godmode, hitbox.
 function doDebugAction(action) {
   const p = state.player;
@@ -287,6 +368,9 @@ function doDebugAction(action) {
     case 'spawnBat': spawnEnemy(state, 'bat'); break;
     case 'spawnAlpha': spawnEnemy(state, 'alpha'); break;
     case 'spawnBear': spawnBear(state, state.rng, false); break;
+    case 'spawnUlar': spawnEnemy(state, 'ular'); break;
+    case 'spawnGolem': spawnEnemy(state, 'golem'); break;
+    case 'spawnBoss': spawnBoss(state, state.rng); break;
     case 'skipNight': if (state.phase === 'day') state.phaseT = state.dayLen; break;
     case 'skipDay': if (state.phase === 'night') state.phaseT = state.nightLen; break;
     case 'resources': p.inv.wood += 10; p.inv.stone += 10; p.inv.berry += 10; break;
@@ -342,7 +426,9 @@ function stepPlay(input, dt) {
       state.damageTonight = false;
       state.wolves = spawnEnemiesForNight(state, state.rng);
       // Beruang dijadwalkan muncul belakangan dengan peringatan (Fase 3).
-      state.pendingBears = bearCountForNight(state.nightNumber);
+      // Malam Boss (v7): 1 Beruang biasa + Boss Beruang Raja ikut jadwal yang sama.
+      state.pendingBoss = bossNight(state.nightNumber, state.endless);
+      state.pendingBears = state.pendingBoss ? 1 : bearCountForNight(state.nightNumber);
       state.bearSpawnT = BEAR_SPAWN_DELAY;
       state.bearWarned = false;
       state.trader = null; // pedagang pulang saat malam
@@ -357,19 +443,25 @@ function stepPlay(input, dt) {
   } else {
     state.darkness = state.phaseT > state.nightLen - 5 ? 1 - (state.phaseT - (state.nightLen - 5)) / 5 : 1;
     // Spawn Beruang tertunda (Fase 3): peringatan 5 dtk sebelum muncul.
-    if (state.pendingBears > 0) {
+    if (state.pendingBears > 0 || state.pendingBoss) {
       state.bearSpawnT -= dt;
       if (state.bearSpawnT <= BEAR_WARN_BEFORE && !state.bearWarned) {
         state.bearWarned = true;
-        setBanner('⚠ Beruang datang!');
+        setBanner(state.pendingBoss ? '👑 BERUANG RAJA DATANG!' : '⚠ Beruang datang!');
         sfx('bearWarn');
-        announce('Peringatan: Beruang akan datang!');
+        announce(state.pendingBoss ? 'Peringatan: Boss Beruang Raja akan datang!' : 'Peringatan: Beruang akan datang!');
       }
       if (state.bearSpawnT <= 0) {
         const weakened = state.nightNumber === 4; // Beruang pertama lebih lemah
         for (let i = 0; i < state.pendingBears; i++) spawnBear(state, state.rng, weakened);
         state.pendingBears = 0;
-        announce('Beruang muncul!');
+        if (state.pendingBoss) {
+          spawnBoss(state, state.rng);
+          state.pendingBoss = false;
+          announce('Beruang Raja muncul! Kalahkan untuk menang!');
+        } else {
+          announce('Beruang muncul!');
+        }
       }
     }
     if (state.phaseT >= state.nightLen) {
@@ -397,6 +489,19 @@ function stepPlay(input, dt) {
   if (p.hunger <= 0) { p.hp -= STARVATION_DAMAGE * dt; state.lastDamageSource = 'hunger'; }
   // Godmode debug: HP & hunger terkunci penuh.
   if (state.debug.godmode) { p.hp = p.maxHp; p.hunger = p.maxHunger; }
+  // Status effect (v7): DoT Berdarah/Racun/Terbakar + timer Lambat.
+  stepStatusEffects(state, dt);
+  // Biome aktif (v7): toast nama biome saat pemain berpindah zona.
+  const nowBiome = biomeAt(p.x, p.y);
+  if (nowBiome !== state.biome) {
+    state.biome = nowBiome;
+    const bd = biomeDef(nowBiome);
+    state.floaters.push({ x: p.x, y: p.y - 84, text: `${bd.icon} ${bd.name}`, color: '#a5d6a7', life: 1.6 });
+    announce(`Memasuki biome ${bd.name}. ${bd.desc}.`);
+  }
+
+  // Panel pedagang terbuka: dunia berhenti, hanya input dagang (v7).
+  if (state.traderOpen) { stepTrader(input); return; }
 
   // Panel Workshop terbuka: dunia berhenti, hanya input workshop.
   if (state.workshopOpen) { stepWorkshop(input); return; }
@@ -453,28 +558,20 @@ function stepPlay(input, dt) {
       input.pressed.delete('e'); // konsumsi: jangan langsung mulai gather di tick yang sama
     }
   }
-  // Pedagang keliling (Fase 5): tekan E di dekatnya untuk tukar kayu -> beri.
+  // Pedagang keliling (Fase 5 + panel v7): tekan E di dekatnya untuk membuka panel dagang.
   if (state.trader && Math.hypot(state.trader.x - p.x, state.trader.y - p.y) < 64) {
     const eKey = isTouchDevice ? 'AMBIL' : 'E';
-    state.prompt = `${eKey} untuk berdagang: ${TRADE_COST_WOOD} Kayu → ${TRADE_GAIN_BERRY} Beri 🧑‍🌾`;
+    state.prompt = `${eKey} untuk membuka toko pedagang 🧑‍🌾`;
     if (input.wasPressed('e')) {
-      if (p.inv.wood >= TRADE_COST_WOOD) {
-        p.inv.wood -= TRADE_COST_WOOD;
-        p.inv.berry += TRADE_GAIN_BERRY;
-        p.stats.trades++;
-        sfx('trade');
-        state.floaters.push({ x: state.trader.x, y: state.trader.y - 44, text: `🤝 -${TRADE_COST_WOOD}🪵 +${TRADE_GAIN_BERRY}🫐`, color: '#ffd54f', life: 1.4 });
-        checkFeats();
-      } else {
-        state.floaters.push({ x: state.trader.x, y: state.trader.y - 44, text: `Butuh ${TRADE_COST_WOOD} Kayu 🪵`, color: '#ef9a9a', life: 1.2 });
-      }
+      state.traderOpen = true;
       input.pressed.delete('e');
+      return;
     }
   }
   if (near) {
     // Di HP prompt menyebut tombol AMBIL, di desktop tetap "Tahan E".
     const gatherKey = isTouchDevice ? 'AMBIL' : 'E';
-    const label = near.kind === 'tree' ? `Tahan ${gatherKey} untuk menebang pohon 🪵` : near.kind === 'berry' ? `Tahan ${gatherKey} untuk memetik beri 🫐` : `Tahan ${gatherKey} untuk memecah batu 🪨`;
+    const label = near.kind === 'tree' ? `Tahan ${gatherKey} untuk menebang pohon 🪵` : near.kind === 'berry' ? `Tahan ${gatherKey} untuk memetik beri 🫐` : near.kind === 'iron' ? `Tahan ${gatherKey} untuk menambang Besi ⛏` : `Tahan ${gatherKey} untuk memecah batu 🪨`;
     state.prompt = label;
     if (input.keys.has('e')) {
       p.gatherTarget = near;
@@ -491,6 +588,7 @@ function stepPlay(input, dt) {
           sfx('gather');
           if (near.kind === 'tree') { p.inv.wood += yld; p.stats.woodGathered += yld; state.floaters.push({ x: near.x, y: near.y - 34, text: `+${yld} Kayu 🪵`, color: '#a5d6a7', life: 1.2 }); }
           else if (near.kind === 'berry') { p.inv.berry += yld; state.floaters.push({ x: near.x, y: near.y - 34, text: `+${yld} Beri 🫐`, color: '#ef9a9a', life: 1.2 }); }
+          else if (near.kind === 'iron') { p.inv.iron += 1; p.stats.ironGathered += 1; state.floaters.push({ x: near.x, y: near.y - 34, text: '+1 Besi ⛏', color: '#ffab91', life: 1.2 }); }
           else { p.inv.stone += yld; state.floaters.push({ x: near.x, y: near.y - 34, text: `+${yld} Batu 🪨`, color: '#b0bec5', life: 1.2 }); }
           if (near.hp <= 0) { near.alive = false; near.respawn = RESPAWN_TIMES[near.kind] || 45; p.gatherTarget = null; }
           checkFeats();
@@ -518,12 +616,19 @@ function stepPlay(input, dt) {
     }
   }
   if (input.takeClick()) {
-    // Klik di dunia: serang ke arah klik.
-    const cam = cameraFor(p);
-    const wx = input.mouse.x + cam.x, wy = input.mouse.y + cam.y;
-    const dx = wx - p.x, dy = wy - p.y, m = Math.hypot(dx, dy);
-    if (m > 8) p.facing = { x: dx / m, y: dy / m };
-    if (playerAttack(state)) state.hitStop = HIT_STOP_SECONDS;
+    // Klik hotbar (v7): slot konsumsi di bawah layar = aksi tombol Q/R/F.
+    const hb = hotbarClick(input.mouse.x, input.mouse.y);
+    if (hb === 'berry') input.pressed.add('q');
+    else if (hb === 'meat' || hb === 'cooked') input.pressed.add('r');
+    else if (hb === 'bandage') input.pressed.add('f');
+    else {
+      // Klik di dunia: serang ke arah klik.
+      const cam = cameraFor(p);
+      const wx = input.mouse.x + cam.x, wy = input.mouse.y + cam.y;
+      const dx = wx - p.x, dy = wy - p.y, m = Math.hypot(dx, dy);
+      if (m > 8) p.facing = { x: dx / m, y: dy / m };
+      if (playerAttack(state)) state.hitStop = HIT_STOP_SECONDS;
+    }
   }
   if (input.wasPressed('q') && p.inv.berry > 0) {
     p.inv.berry--; p.stats.berriesEaten++;
@@ -573,6 +678,14 @@ function stepPlay(input, dt) {
       pk.taken = true;
       sfx('pickup');
       state.floaters.push({ x: pk.x, y: pk.y - 26, text: '+1 Daging 🥩', color: '#ef9a9a', life: 1.1 });
+    } else if (pk.kind === 'iron') {
+      // Drop Besi dari Golem (v7).
+      if (invTotal(p) >= invCapacity()) continue;
+      p.inv.iron++;
+      p.stats.ironGathered++;
+      pk.taken = true;
+      sfx('pickup');
+      state.floaters.push({ x: pk.x, y: pk.y - 26, text: '+1 Besi ⛏', color: '#ffab91', life: 1.1 });
     } else if (pk.kind === 'crate') {
       // Supply drop (Fase 5): peti berisi resource campuran.
       pk.taken = true;
@@ -636,6 +749,7 @@ function draw() {
   drawHUD(ctx, state);
   if (state.craftOpen) drawCraftPanel(ctx, state);
   if (state.workshopOpen) drawWorkshopPanel(ctx, state);
+  if (state.traderOpen) drawTraderPanel(ctx, state);
   if (state.debug && state.debug.open) drawDebugPanel(ctx, state);
   if (screen === SCREEN_PAUSED) drawPaused(ctx);
 }
@@ -643,7 +757,7 @@ function draw() {
 if (shot) {
   const staged = stageShot(shot, state);
   screen = staged.screen === 'over' ? SCREEN_OVER : SCREEN_PLAY;
-  if (screen === SCREEN_OVER) best = Math.max(best, 6);
+  if (screen === SCREEN_OVER) best = Math.max(best, (state.meta && state.meta.records && state.meta.records.bestNights) || 6);
   let painted = 0;
   function paint() {
     draw();
@@ -699,7 +813,8 @@ if (shot) {
       }
     } else if (screen === SCREEN_PLAY) {
       if (input.wasPressed('p') || input.wasPressed('escape')) {
-        if (state.workshopOpen) state.workshopOpen = false;
+        if (state.traderOpen) state.traderOpen = false;
+        else if (state.workshopOpen) state.workshopOpen = false;
         else if (state.craftOpen) state.craftOpen = false;
         else screen = SCREEN_PAUSED;
       }

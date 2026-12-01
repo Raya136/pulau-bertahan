@@ -1,11 +1,15 @@
-// Renderer canvas: dunia pulau, karakter, 5 jenis musuh, drop daging/relic,
-// HUD (health/hunger/inventory/bintang/relic/misi), overlay malam + tint senja.
-import { BASE_CAPACITY, DODGE_COOLDOWN, FIRE_FUEL_MAX, FIRE_LOW_FUEL, FOG_LIGHT_MUL, PALETTE, FONT, RELICS, STRUCTURE_HP, TOOL_DURABILITY, VIEW, WORLD } from './config.js';
+// Renderer canvas: dunia pulau (3 biome v7), karakter, 8 jenis musuh + Boss,
+// drop daging/besi/relic, HUD (health/hunger/inventory/bintang/relic/misi/biome/
+// status effect/hotbar/boss bar), overlay malam + tint senja.
+import { BASE_CAPACITY, BIOMES, BOSS_FIRE_RADIUS, DODGE_COOLDOWN, FIRE_FUEL_MAX, FIRE_LOW_FUEL, FOG_LIGHT_MUL, PALETTE, FONT, RELICS, STATUS_EFFECTS, STRUCTURE_HP, TOOL_DURABILITY, VIEW, WORLD } from './config.js';
 import { fireFuel, fireFuelFactor, fireLit, hasRelic, playerLightRadius } from './entities.js';
+import { biomeAt, biomeDef } from './biome.js';
+import { dominantStatus } from './status.js';
 import { isTouchDevice } from './input.js';
 import { drawParticles } from './fx.js';
 import { isMuted } from './audio.js';
 
+/** Posisi kamera yang mengikuti pemain, dibatasi tepi dunia. */
 export function cameraFor(player) {
   return {
     x: Math.max(0, Math.min(WORLD.width - VIEW.width, player.x - VIEW.width / 2)),
@@ -40,6 +44,7 @@ function drawFuelBar(ctx, x, y, s) {
   }
 }
 
+/** Gambar dunia: air/pantai/3 biome, resource, bangunan, drop, musuh, pemain, partikel, cuaca. */
 export function drawWorld(ctx, state, cam, t) {
   // Air + pasir + rumput (elips pulau).
   ctx.fillStyle = PALETTE.waterDeep;
@@ -66,6 +71,18 @@ export function drawWorld(ctx, state, cam, t) {
   }
   ctx.fillStyle = PALETTE.grass;
   ctx.beginPath(); ctx.ellipse(WORLD.cx, WORLD.cy, WORLD.rx, WORLD.ry, 0, 0, Math.PI * 2); ctx.fill();
+  // Petak biome (v7): Gunung abu-hijau di timur laut, Rawa teal gelap di selatan.
+  ctx.fillStyle = BIOMES.gunung.ground;
+  ctx.beginPath(); ctx.ellipse(WORLD.cx + WORLD.rx * 0.52, WORLD.cy - WORLD.ry * 0.42, WORLD.rx * 0.52, WORLD.ry * 0.5, -0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = BIOMES.rawa.ground;
+  ctx.beginPath(); ctx.ellipse(WORLD.cx + WORLD.rx * 0.28, WORLD.cy + WORLD.ry * 0.58, WORLD.rx * 0.62, WORLD.ry * 0.42, 0.15, 0, Math.PI * 2); ctx.fill();
+  // Genangan air Rawa: elips kecil berkilau di zona selatan.
+  ctx.fillStyle = PALETTE.rawaWater;
+  for (let i = 0; i < 8; i++) {
+    const px = WORLD.cx + WORLD.rx * (0.05 + i * 0.09);
+    const py = WORLD.cy + WORLD.ry * (0.5 + (i % 3) * 0.13);
+    ctx.beginPath(); ctx.ellipse(px, py, 44 + (i % 3) * 14, 13, 0, 0, Math.PI * 2); ctx.fill();
+  }
   // Dekorasi: rumpun rumput gelap + bunga kecil berselang-seling.
   state.world.decor.forEach((d, i) => {
     if (i % 3 === 0) {
@@ -86,9 +103,11 @@ export function drawWorld(ctx, state, cam, t) {
       groundShadow(ctx, r.x, r.y + 10, 26 * r.size, 9);
       ctx.fillStyle = PALETTE.trunk;
       ctx.fillRect(r.x - 5, r.y + 6, 10, 18);
-      const main = TREE_SHADES[r.variant ?? 0];
+      // Warna pohon mengikuti biome (v7): Rawa teal gelap, Gunung abu gelap (pinus).
+      const biomeTint = r.biome ? BIOMES[r.biome].treeTint : null;
+      const main = biomeTint || TREE_SHADES[r.variant ?? 0];
       circle(ctx, r.x, r.y - 8, 24 * r.size, main);
-      circle(ctx, r.x - 10, r.y + 2, 16 * r.size, PALETTE.treeLight);
+      circle(ctx, r.x - 10, r.y + 2, 16 * r.size, biomeTint ? main : PALETTE.treeLight);
       circle(ctx, r.x + 11, r.y + 1, 15 * r.size, main);
       // Buah kecil di pohon varian ke-3 supaya beda dari semak beri.
       if (r.variant === 2) {
@@ -104,6 +123,24 @@ export function drawWorld(ctx, state, cam, t) {
       circle(ctx, r.x + 6, r.y + 3, 5, berryCol);
       circle(ctx, r.x + 1, r.y - 9, 5, berryCol);
       circle(ctx, r.x - 2, r.y + 7, 4, berryCol);
+    } else if (r.kind === 'iron') {
+      // Node Besi (v7): batu gelap dengan urat oranye menyala + label kecil.
+      groundShadow(ctx, r.x, r.y + 8, 22 * r.size, 7);
+      ctx.fillStyle = PALETTE.ironRock;
+      ctx.beginPath();
+      ctx.moveTo(r.x - 18 * r.size, r.y + 10); ctx.lineTo(r.x - 8, r.y - 15 * r.size);
+      ctx.lineTo(r.x + 10, r.y - 13 * r.size); ctx.lineTo(r.x + 18 * r.size, r.y + 10);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = PALETTE.iron;
+      circle(ctx, r.x - 5, r.y - 6, 3.4, PALETTE.iron);
+      circle(ctx, r.x + 6, r.y - 2, 2.8, PALETTE.iron);
+      circle(ctx, r.x + 1, r.y + 4, 2.4, PALETTE.iron);
+      ctx.fillStyle = '#ffe0b2';
+      circle(ctx, r.x - 5, r.y - 6, 1.4, '#ffe0b2');
+      ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffab91';
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 3;
+      ctx.strokeText('BESI', r.x, r.y - 20);
+      ctx.fillText('BESI', r.x, r.y - 20);
     } else {
       groundShadow(ctx, r.x, r.y + 8, 22 * r.size, 7);
       ctx.fillStyle = STONE_SHADES[r.variant ?? 0];
@@ -356,6 +393,12 @@ function drawPickup(ctx, pk, t) {
     ctx.fillText('🥩', pk.x, pk.y + 5 + bobY);
     return;
   }
+  if (pk.kind === 'iron') {
+    circle(ctx, pk.x, pk.y + 8, 9, 'rgba(0,0,0,0.25)');
+    ctx.font = `19px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText('⛏', pk.x, pk.y + 5 + bobY);
+    return;
+  }
   if (pk.kind === 'crate') {
     // Supply drop (Fase 5): peti kayu + parasut mini + label.
     const drop = Math.sin(t * 1.6 + (pk.bob || 0)) * 4;
@@ -399,17 +442,29 @@ function drawPickup(ctx, pk, t) {
 }
 
 function drawEnemy(ctx, w, player, t) {
-  // Telegraph (Fase 3): lingkaran area merah untuk Beruang, tanda "!" untuk semua.
+  // Telegraph semburan api Boss fase 2 (v7): lingkaran oranye besar di depan boss.
+  if (w.kind === 'boss' && w.fireT > 0) {
+    const dx = player.x - w.x, dy = player.y - w.y, m = Math.hypot(dx, dy) || 1;
+    const fx = w.x + (dx / m) * (w.r + 40), fy = w.y + (dy / m) * (w.r + 40);
+    ctx.fillStyle = 'rgba(255,112,67,0.3)';
+    ctx.beginPath(); ctx.arc(fx, fy, BOSS_FIRE_RADIUS, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,112,67,0.9)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(fx, fy, BOSS_FIRE_RADIUS, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = `bold 22px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText('🔥', fx, fy + 8);
+  }
+  // Telegraph (Fase 3): lingkaran area merah untuk Beruang/Golem/Boss, tanda "!" untuk semua.
   if (w.mode === 'windup') {
-    if (w.kind === 'bear') {
+    if (w.kind === 'bear' || w.kind === 'golem' || w.kind === 'boss') {
       const dx = player.x - w.x, dy = player.y - w.y, m = Math.hypot(dx, dy) || 1;
       const sx = w.x + (dx / m) * (w.r + 16), sy = w.y + (dy / m) * (w.r + 16);
+      const slamR = w.kind === 'boss' ? 68 : 54;
       ctx.fillStyle = 'rgba(244,67,54,0.28)';
-      ctx.beginPath(); ctx.arc(sx, sy, 54, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, slamR, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'rgba(244,67,54,0.8)'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(sx, sy, 54, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(sx, sy, slamR, 0, Math.PI * 2); ctx.stroke();
     }
-    const yOff = w.kind === 'bear' ? 62 : w.kind === 'bat' ? 34 : 40;
+    const yOff = w.kind === 'boss' ? 84 : w.kind === 'bear' ? 62 : w.kind === 'golem' ? 58 : w.kind === 'bat' ? 34 : w.kind === 'ular' ? 30 : 40;
     ctx.font = `bold 20px ${FONT}`; ctx.textAlign = 'center';
     ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 4;
     ctx.strokeText('❗', w.x, w.y - yOff + Math.sin(t * 14) * 2);
@@ -417,16 +472,23 @@ function drawEnemy(ctx, w, player, t) {
     ctx.fillText('❗', w.x, w.y - yOff + Math.sin(t * 14) * 2);
   }
   if (w.kind === 'bat') drawBat(ctx, w, t);
-  else if (w.kind === 'bear') drawBear(ctx, w, player);
+  else if (w.kind === 'bear' || w.kind === 'boss') drawBear(ctx, w, player);
+  else if (w.kind === 'ular') drawUlar(ctx, w, player, t);
+  else if (w.kind === 'golem') drawGolem(ctx, w, player);
   else drawWolf(ctx, w, player);
-  // Health bar semua musuh: hanya tampil setelah kena damage.
-  if (w.hp < w.maxHp) {
-    const s = w.kind === 'alpha' ? 1.5 : w.kind === 'fast' ? 0.75 : w.kind === 'bat' ? 0.7 : w.kind === 'bear' ? 2 : 1;
+  // Health bar semua musuh: hanya tampil setelah kena damage (Boss punya bar besar di HUD).
+  if (w.hp < w.maxHp && w.kind !== 'boss') {
+    const s = w.kind === 'alpha' ? 1.5 : w.kind === 'fast' ? 0.75 : w.kind === 'bat' ? 0.7 : w.kind === 'bear' ? 2 : w.kind === 'golem' ? 1.8 : w.kind === 'ular' ? 0.8 : 1;
     const pct = Math.max(0, w.hp / w.maxHp);
-    const yOff = w.kind === 'bear' ? 52 : 31 * s;
+    const yOff = w.kind === 'bear' ? 52 : w.kind === 'golem' ? 50 : 31 * s;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(w.x - 19 * s, w.y - yOff, 38 * s, 7);
     ctx.fillStyle = '#ef5350'; ctx.fillRect(w.x - 18 * s, w.y - yOff + 1, 36 * s * pct, 5);
     ctx.fillStyle = '#ffcdd2'; ctx.fillRect(w.x - 18 * s, w.y - yOff + 1, 36 * s * pct, 2);
+  }
+  // Ikon Lambat di musuh yang kena jebakan (status terlihat, v7).
+  if (w.slowT > 0) {
+    ctx.font = `13px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText('❄', w.x + w.r * 0.7, w.y - w.r * 0.7);
   }
 }
 
@@ -462,27 +524,110 @@ function drawBat(ctx, w, t) {
 
 function drawBear(ctx, w, player) {
   const flash = w.hitFlash > 0;
-  const body = flash ? '#ffffff' : PALETTE.bear;
+  const isBoss = w.kind === 'boss';
+  const body = flash ? '#ffffff' : isBoss ? '#4e342e' : PALETTE.bear;
   const dir = Math.sign(player.x - w.x) || 1;
-  circle(ctx, w.x, w.y + 24, 30, 'rgba(0,0,0,0.3)');
+  const s = isBoss ? 1.35 : 1; // Boss lebih besar dari Beruang biasa
+  circle(ctx, w.x, w.y + 24 * s, 30 * s, 'rgba(0,0,0,0.3)');
   // Badan besar + punuk bahu.
   ctx.fillStyle = body;
-  ctx.beginPath(); ctx.ellipse(w.x, w.y, 38, 24, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(w.x - dir * 6, w.y - 12, 22, 13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(w.x, w.y, 38 * s, 24 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(w.x - dir * 6 * s, w.y - 12 * s, 22 * s, 13 * s, 0, 0, Math.PI * 2); ctx.fill();
   // Kepala + telinga bulat + moncong.
-  circle(ctx, w.x + dir * 34, w.y - 10, 16, body);
-  circle(ctx, w.x + dir * 26, w.y - 24, 6.5, body);
-  circle(ctx, w.x + dir * 42, w.y - 24, 6.5, body);
+  circle(ctx, w.x + dir * 34 * s, w.y - 10 * s, 16 * s, body);
+  circle(ctx, w.x + dir * 26 * s, w.y - 24 * s, 6.5 * s, body);
+  circle(ctx, w.x + dir * 42 * s, w.y - 24 * s, 6.5 * s, body);
   ctx.fillStyle = flash ? '#ffffff' : PALETTE.bearSnout;
-  ctx.beginPath(); ctx.ellipse(w.x + dir * 46, w.y - 5, 9, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-  circle(ctx, w.x + dir * 52, w.y - 8, 3, '#263238');
-  circle(ctx, w.x + dir * 38, w.y - 14, 2.6, '#ff1744');
+  ctx.beginPath(); ctx.ellipse(w.x + dir * 46 * s, w.y - 5 * s, 9 * s, 6.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  circle(ctx, w.x + dir * 52 * s, w.y - 8 * s, 3 * s, '#263238');
+  circle(ctx, w.x + dir * 38 * s, w.y - 14 * s, 2.6 * s, '#ff1744');
   // Kaki.
   ctx.fillStyle = flash ? '#ffffff' : PALETTE.bearDark;
-  ctx.fillRect(w.x - 28, w.y + 14, 11, 14);
-  ctx.fillRect(w.x + 16, w.y + 14, 11, 14);
-  ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffab91';
-  ctx.fillText('BERUANG', w.x, w.y - 46);
+  ctx.fillRect(w.x - 28 * s, w.y + 14 * s, 11 * s, 14 * s);
+  ctx.fillRect(w.x + 16 * s, w.y + 14 * s, 11 * s, 14 * s);
+  if (isBoss) {
+    // Mahkota emas Boss + label nama (health bar besar ada di HUD).
+    ctx.fillStyle = PALETTE.crown;
+    const cx = w.x + dir * 34 * s, cy = w.y - 30 * s;
+    ctx.beginPath();
+    ctx.moveTo(cx - 11, cy + 6); ctx.lineTo(cx - 11, cy - 4); ctx.lineTo(cx - 5, cy + 1);
+    ctx.lineTo(cx, cy - 7); ctx.lineTo(cx + 5, cy + 1); ctx.lineTo(cx + 11, cy - 4); ctx.lineTo(cx + 11, cy + 6);
+    ctx.closePath(); ctx.fill();
+    ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd54f';
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3;
+    ctx.strokeText('👑 BERUANG RAJA', w.x, w.y - 58 * s);
+    ctx.fillText('👑 BERUANG RAJA', w.x, w.y - 58 * s);
+    if (w.phase === 2) {
+      ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#ff7043';
+      ctx.fillText('🔥 FASE 2', w.x, w.y - 44 * s);
+    }
+  } else {
+    ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffab91';
+    ctx.fillText('BERUANG', w.x, w.y - 46);
+  }
+}
+
+// Ular Rawa (v7): badan melata beruas hijau, kepala + lidah bercabang, mata kuning.
+function drawUlar(ctx, w, player, t) {
+  const flash = w.hitFlash > 0;
+  const body = flash ? '#ffffff' : PALETTE.ular;
+  const dir = Math.sign(player.x - w.x) || 1;
+  circle(ctx, w.x, w.y + 8, 13, 'rgba(0,0,0,0.3)');
+  // Ruas badan mengikuti gelombang sinus (kesan melata).
+  for (let i = 4; i >= 0; i--) {
+    const segX = w.x - dir * i * 9;
+    const segY = w.y + Math.sin((w.wander || 0) * 8 - i * 1.2) * 5;
+    circle(ctx, segX, segY, 8 - i * 0.9, i % 2 ? PALETTE.ularDark : body);
+  }
+  // Kepala + mata + lidah.
+  circle(ctx, w.x + dir * 6, w.y - 2, 8, body);
+  circle(ctx, w.x + dir * 9, w.y - 5, 1.8, '#ffeb3b');
+  ctx.strokeStyle = '#ef5350'; ctx.lineWidth = 1.6;
+  const tongue = Math.sin(t * 6 + (w.wander || 0)) > 0.4 ? 7 : 3;
+  ctx.beginPath();
+  ctx.moveTo(w.x + dir * 13, w.y - 2);
+  ctx.lineTo(w.x + dir * (13 + tongue), w.y - 4);
+  ctx.moveTo(w.x + dir * 13, w.y - 2);
+  ctx.lineTo(w.x + dir * (13 + tongue), w.y);
+  ctx.stroke();
+  ctx.font = `bold 10px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#a5d6a7';
+  ctx.fillText('ULAR', w.x, w.y - 22);
+}
+
+// Golem Gunung (v7): humanoid batu abu, inti oranye menyala di dada, lengan besar.
+function drawGolem(ctx, w, player) {
+  const flash = w.hitFlash > 0;
+  const body = flash ? '#ffffff' : PALETTE.golem;
+  const dark = flash ? '#ffffff' : PALETTE.golemDark;
+  const dir = Math.sign(player.x - w.x) || 1;
+  circle(ctx, w.x, w.y + 26, 26, 'rgba(0,0,0,0.3)');
+  // Kaki batu.
+  ctx.fillStyle = dark;
+  ctx.fillRect(w.x - 16, w.y + 12, 12, 16);
+  ctx.fillRect(w.x + 5, w.y + 12, 12, 16);
+  // Badan balok batu + bahu.
+  ctx.fillStyle = body;
+  ctx.fillRect(w.x - 20, w.y - 16, 40, 32);
+  ctx.fillRect(w.x - 26, w.y - 20, 52, 10);
+  // Lengan besar di sisi arah hadap.
+  ctx.fillRect(w.x + dir * 20 - 5, w.y - 12, 11, 26);
+  ctx.fillRect(w.x - dir * 20 - 6, w.y - 12, 11, 22);
+  // Kepala batu + mata menyala.
+  ctx.fillRect(w.x - 10, w.y - 34, 20, 16);
+  circle(ctx, w.x + dir * 4 - 4, w.y - 26, 2.2, '#ffb300');
+  circle(ctx, w.x + dir * 4 + 4, w.y - 26, 2.2, '#ffb300');
+  // Inti oranye berdenyut di dada.
+  const pulse = 1 + Math.sin(w.wander * 3) * 0.2;
+  circle(ctx, w.x, w.y - 2, 6 * pulse, PALETTE.golemCore);
+  circle(ctx, w.x, w.y - 2, 3 * pulse, '#ffe082');
+  // Retakan batu.
+  ctx.strokeStyle = 'rgba(38,50,56,0.6)'; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(w.x - 12, w.y - 14); ctx.lineTo(w.x - 6, w.y - 4); ctx.lineTo(w.x - 11, w.y + 6);
+  ctx.moveTo(w.x + 13, w.y - 10); ctx.lineTo(w.x + 8, w.y + 2);
+  ctx.stroke();
+  ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#cfd8dc';
+  ctx.fillText('GOLEM', w.x, w.y - 46);
 }
 
 function drawWolf(ctx, w, player) {
@@ -529,8 +674,16 @@ function drawPlayer(ctx, p, t) {
     ctx.beginPath(); ctx.arc(p.x, p.y, lr, 0, Math.PI * 2); ctx.fill();
   }
   circle(ctx, p.x, p.y + 14, 14, 'rgba(0,0,0,0.25)');
-  circle(ctx, p.x, p.y, 16, hurt ? '#ffffff' : PALETTE.player);
+  // Warna karakter mengikuti status effect dominan (v7): burn oranye, bleed merah,
+  // poison hijau, slow biru — plus ikon efek di atas kepala.
+  const domStatus = dominantStatus(p);
+  const bodyCol = hurt ? '#ffffff' : domStatus ? STATUS_EFFECTS[domStatus].color : PALETTE.player;
+  circle(ctx, p.x, p.y, 16, bodyCol);
   circle(ctx, p.x, p.y - 4, 10, '#ffe0b2');
+  if (domStatus) {
+    ctx.font = `15px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText(STATUS_EFFECTS[domStatus].icon, p.x, p.y - 26);
+  }
   // Topi + arah hadap.
   ctx.fillStyle = PALETTE.playerDark;
   ctx.fillRect(p.x - 11, p.y - 15, 22, 6);
@@ -561,6 +714,7 @@ function drawPlayer(ctx, p, t) {
 // Layer overlay malam di canvas terpisah: gelap di mana-mana kecuali lubang cahaya
 // api unggun + lentera/pemain (destination-out hanya menghapus overlay, bukan dunia).
 let nightLayer = null;
+/** Overlay malam: gelap dengan lubang cahaya api/lentera + tint senja/fajar. */
 export function drawNightOverlay(ctx, state, cam) {
   // Tint senja/fajar: gradasi oranye hangat memuncak di tengah transisi siang<->malam.
   let dusk = 0;
@@ -620,6 +774,7 @@ export function drawNightOverlay(ctx, state, cam) {
   }
 }
 
+/** HUD lengkap: health/hunger, inventory, relic, misi, biome, status effect, boss bar, hotbar, minimap. */
 export function drawHUD(ctx, state) {
   const p = state.player;
   // Panel kiri atas: Health + Hunger + Hari/Malam + Bintang + indikator dodge.
@@ -676,14 +831,14 @@ export function drawHUD(ctx, state) {
   // Panel kanan atas: Inventory (dengan kapasitas tas; Peti menambah +10).
   const chests = state.structures.filter((s) => s.kind === 'chest').length;
   const cap = BASE_CAPACITY + chests * 10;
-  const total = p.inv.wood + p.inv.berry + p.inv.stone + p.inv.meat + p.inv.cooked;
+  const total = p.inv.wood + p.inv.berry + p.inv.stone + p.inv.meat + p.inv.cooked + (p.inv.iron || 0);
   ctx.fillStyle = PALETTE.panel;
   roundRect(ctx, VIEW.width - 312, 12, 300, 150, 10); ctx.fill();
   ctx.strokeStyle = PALETTE.panelBorder;
   roundRect(ctx, VIEW.width - 312, 12, 300, 150, 10); ctx.stroke();
   ctx.textAlign = 'left';
   ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = PALETTE.text;
-  ctx.fillText(`🎒 INVENTORY  ${total}/${cap}`, VIEW.width - 298, 34);
+  ctx.fillText(`🎒 INVENTORY  ${total}/${cap}   ⛏ Besi ${p.inv.iron || 0}`, VIEW.width - 298, 34);
   ctx.font = `15px ${FONT}`;
   ctx.fillText(`🪵 Kayu  ${p.inv.wood}`, VIEW.width - 298, 58);
   ctx.fillText(`🫐 Beri  ${p.inv.berry}`, VIEW.width - 190, 58);
@@ -732,13 +887,13 @@ export function drawHUD(ctx, state) {
   ctx.fillText(isTouchDevice
     ? 'Joystick Gerak  •  AMBIL Gather  •  SERANG Serang  •  HINDAR Dodge  •  BERI/DAGING Makan  •  PERBAN Sembuh  •  CRAFT  •  WORKSHOP  •  JEDA'
     : 'WASD Gerak  •  E Gather  •  SPACE Serang  •  SHIFT Hindar  •  Q Beri  •  R Daging/Masak  •  F Perban  •  B Craft  •  T Workshop  •  P Jeda  •  M Suara', VIEW.width / 2, VIEW.height - 23);
-  // Prompt gather.
+  // Prompt gather (di atas hotbar).
   if (state.prompt) {
     ctx.font = `bold 16px ${FONT}`;
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4;
-    ctx.strokeText(state.prompt, VIEW.width / 2, VIEW.height - 64);
-    ctx.fillText(state.prompt, VIEW.width / 2, VIEW.height - 64);
+    ctx.strokeText(state.prompt, VIEW.width / 2, VIEW.height - 108);
+    ctx.fillText(state.prompt, VIEW.width / 2, VIEW.height - 108);
   }
   // Pesan tengah (hari baru / malam tiba): fade-in cepat, tahan, fade-out di akhir.
   if (state.bannerT > 0) {
@@ -756,7 +911,99 @@ export function drawHUD(ctx, state) {
     ctx.fillText(state.banner, 0, 0);
     ctx.restore();
   }
+  // Pill biome aktif (v7): tengah atas, di antara dua panel HUD.
+  const bd = biomeDef(state.biome || biomeAt(p.x, p.y));
+  ctx.fillStyle = 'rgba(20,26,34,0.85)';
+  roundRect(ctx, VIEW.width / 2 - 78, 12, 156, 30, 15); ctx.fill();
+  ctx.strokeStyle = '#a5d6a7'; ctx.lineWidth = 1.6;
+  roundRect(ctx, VIEW.width / 2 - 78, 12, 156, 30, 15); ctx.stroke();
+  ctx.font = `bold 14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#e8f5e9';
+  ctx.fillText(`${bd.icon} ${bd.name.toUpperCase()}`, VIEW.width / 2, 32);
+  // Chip status effect aktif (v7): ikon + sisa detik, bertumpuk di bawah slot relic.
+  if (p.effects) {
+    let chipY = 224;
+    for (const id of Object.keys(STATUS_EFFECTS)) {
+      if (p.effects[id] <= 0) continue;
+      const def = STATUS_EFFECTS[id];
+      ctx.fillStyle = 'rgba(20,26,34,0.9)';
+      roundRect(ctx, 12, chipY, 118, 26, 7); ctx.fill();
+      ctx.strokeStyle = def.color; ctx.lineWidth = 1.6;
+      roundRect(ctx, 12, chipY, 118, 26, 7); ctx.stroke();
+      ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${def.icon} ${def.name} ${Math.ceil(p.effects[id])}s`, 20, chipY + 17);
+      chipY += 30;
+    }
+  }
+  // Health bar Boss Beruang Raja (v7): besar di atas tengah layar + nama + fase.
+  const boss = state.wolves.find((w) => w.kind === 'boss' && !w.dead);
+  if (boss) {
+    const bw = 330, bx = VIEW.width / 2 - bw / 2, by = 50;
+    ctx.fillStyle = 'rgba(20,10,10,0.88)';
+    roundRect(ctx, bx - 8, by - 6, bw + 16, 52, 10); ctx.fill();
+    ctx.strokeStyle = boss.phase === 2 ? '#ff7043' : '#ffd54f'; ctx.lineWidth = 2;
+    roundRect(ctx, bx - 8, by - 6, bw + 16, 52, 10); ctx.stroke();
+    ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd54f';
+    ctx.fillText(`👑 BERUANG RAJA${boss.phase === 2 ? ' — FASE 2 🔥' : ''}`, VIEW.width / 2, by + 13);
+    const pct = Math.max(0, boss.hp / boss.maxHp);
+    ctx.fillStyle = '#37474f'; ctx.fillRect(bx, by + 20, bw, 14);
+    ctx.fillStyle = boss.phase === 2 ? '#ff7043' : '#ef5350'; ctx.fillRect(bx, by + 20, bw * pct, 14);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(bx, by + 20, bw * pct, 5);
+    ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${Math.ceil(boss.hp)} / ${boss.maxHp}`, VIEW.width / 2, by + 31);
+  }
+  drawHotbar(ctx, state);
   drawMinimap(ctx, state);
+}
+
+// Hotbar item (v7): slot konsumsi + alat di bawah tengah layar, bisa diklik/disentuh.
+// Klik slot = aksi tombol keyboard yang sama (Q/R/F). Geometri diekspor untuk main.js.
+export const HOTBAR = { y: VIEW.height - 96, w: 54, h: 42, gap: 6, count: 6 };
+HOTBAR.x0 = Math.round((VIEW.width - (HOTBAR.count * HOTBAR.w + (HOTBAR.count - 1) * HOTBAR.gap)) / 2);
+const HOTBAR_SLOTS = [
+  { id: 'berry', icon: '🫐', label: 'Q' },
+  { id: 'meat', icon: '🥩', label: 'R' },
+  { id: 'cooked', icon: '🍳', label: 'R' },
+  { id: 'bandage', icon: '🩹', label: 'F' },
+  { id: 'axe', icon: '🪓', label: '' },
+  { id: 'weapon', icon: '🔱', label: '' },
+];
+export function hotbarClick(mx, my) {
+  for (let i = 0; i < HOTBAR_SLOTS.length; i++) {
+    const x = HOTBAR.x0 + i * (HOTBAR.w + HOTBAR.gap);
+    if (mx >= x && mx <= x + HOTBAR.w && my >= HOTBAR.y && my <= HOTBAR.y + HOTBAR.h) return HOTBAR_SLOTS[i].id;
+  }
+  return null;
+}
+function drawHotbar(ctx, state) {
+  const p = state.player;
+  const weaponId = p.tools.swordIron ? 'swordIron' : p.tools.spearIron ? 'spearIron' : p.tools.spearStone ? 'spearStone' : 'spearWood';
+  const counts = {
+    berry: p.inv.berry, meat: p.inv.meat, cooked: p.inv.cooked, bandage: p.bandages,
+  };
+  HOTBAR_SLOTS.forEach((slot, i) => {
+    const x = HOTBAR.x0 + i * (HOTBAR.w + HOTBAR.gap);
+    const isTool = slot.id === 'axe' || slot.id === 'weapon';
+    const toolId = slot.id === 'axe' ? 'axe' : weaponId;
+    const owned = isTool ? p.tools[toolId] : counts[slot.id] > 0;
+    ctx.fillStyle = owned ? 'rgba(38,50,56,0.92)' : 'rgba(20,26,34,0.65)';
+    roundRect(ctx, x, HOTBAR.y, HOTBAR.w, HOTBAR.h, 8); ctx.fill();
+    ctx.strokeStyle = owned ? '#ffd54f' : '#455a64'; ctx.lineWidth = 1.6;
+    roundRect(ctx, x, HOTBAR.y, HOTBAR.w, HOTBAR.h, 8); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = `18px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(slot.icon, x + HOTBAR.w / 2, HOTBAR.y + 21);
+    ctx.font = `bold 11px ${FONT}`;
+    if (isTool) {
+      const max = TOOL_DURABILITY[toolId] || 1;
+      const pct = owned ? Math.max(0, (p.durability[toolId] || 0) / max) : 0;
+      ctx.fillStyle = '#37474f'; ctx.fillRect(x + 8, HOTBAR.y + 30, HOTBAR.w - 16, 5);
+      ctx.fillStyle = !owned ? '#455a64' : pct < 0.25 ? '#ef5350' : pct < 0.5 ? '#ffb300' : '#66bb6a';
+      ctx.fillRect(x + 8, HOTBAR.y + 30, (HOTBAR.w - 16) * pct, 5);
+    } else {
+      ctx.fillStyle = owned ? '#ffffff' : '#607d8b';
+      ctx.fillText(`${counts[slot.id]} ${slot.label}`, x + HOTBAR.w / 2, HOTBAR.y + 36);
+    }
+  });
 }
 
 // Minimap pojok kiri bawah: pulau, sumber daya, api unggun, serigala, pemain.
@@ -774,10 +1021,19 @@ function drawMinimap(ctx, state) {
   ctx.beginPath();
   ctx.ellipse(sx(WORLD.cx), sy(WORLD.cy), (WORLD.rx / WORLD.width) * MINI.w, (WORLD.ry / WORLD.height) * MINI.h, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Sumber daya sebagai titik kecil (pohon hijau tua, beri merah, batu abu).
+  // Petak biome di minimap (v7): Gunung abu di timur laut, Rawa teal di selatan.
+  ctx.fillStyle = 'rgba(144,164,174,0.9)';
+  ctx.beginPath();
+  ctx.ellipse(sx(WORLD.cx + WORLD.rx * 0.52), sy(WORLD.cy - WORLD.ry * 0.42), (WORLD.rx * 0.52 / WORLD.width) * MINI.w, (WORLD.ry * 0.5 / WORLD.height) * MINI.h, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,150,136,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(sx(WORLD.cx + WORLD.rx * 0.28), sy(WORLD.cy + WORLD.ry * 0.58), (WORLD.rx * 0.62 / WORLD.width) * MINI.w, (WORLD.ry * 0.42 / WORLD.height) * MINI.h, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  // Sumber daya sebagai titik kecil (pohon hijau tua, beri merah, batu abu, besi oranye).
   for (const r of state.world.resources) {
     if (!r.alive) continue;
-    ctx.fillStyle = r.kind === 'tree' ? 'rgba(27,94,32,0.9)' : r.kind === 'berry' ? 'rgba(229,57,53,0.9)' : 'rgba(200,200,200,0.85)';
+    ctx.fillStyle = r.kind === 'tree' ? 'rgba(27,94,32,0.9)' : r.kind === 'berry' ? 'rgba(229,57,53,0.9)' : r.kind === 'iron' ? 'rgba(255,138,101,0.95)' : 'rgba(200,200,200,0.85)';
     ctx.fillRect(sx(r.x) - 1, sy(r.y) - 1, 2, 2);
   }
   // Bangunan: api/menara oranye, peti kuning, jebakan abu, pagar/dinding cokelat.
@@ -791,10 +1047,15 @@ function drawMinimap(ctx, state) {
     if (pk.kind === 'crate') circle(ctx, sx(pk.x), sy(pk.y), 3.4, '#ffd54f');
   }
   if (state.trader) circle(ctx, sx(state.trader.x), sy(state.trader.y), 3.4, '#ce93d8');
-  // Musuh: serigala/beruang merah (beruang & Alpha lebih besar), kelelawar ungu.
+  // Musuh: merah (Boss paling besar + mahkota kuning), kelelawar ungu, ular hijau, golem abu.
   for (const w of state.wolves) {
     if (w.kind === 'bat') circle(ctx, sx(w.x), sy(w.y), 2.2, '#b39ddb');
-    else circle(ctx, sx(w.x), sy(w.y), w.kind === 'bear' ? 5 : w.kind === 'alpha' ? 4 : 2.6, '#ff1744');
+    else if (w.kind === 'ular') circle(ctx, sx(w.x), sy(w.y), 2.4, '#66bb6a');
+    else if (w.kind === 'golem') circle(ctx, sx(w.x), sy(w.y), 3.6, '#90a4ae');
+    else if (w.kind === 'boss') {
+      circle(ctx, sx(w.x), sy(w.y), 6, '#ffd54f');
+      circle(ctx, sx(w.x), sy(w.y), 4.2, '#ff1744');
+    } else circle(ctx, sx(w.x), sy(w.y), w.kind === 'bear' ? 5 : w.kind === 'alpha' ? 4 : 2.6, '#ff1744');
   }
   // Pemain: titik kuning berbingkai putih.
   const p = state.player;

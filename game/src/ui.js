@@ -1,12 +1,13 @@
-// Layar UI di canvas: judul + cara main + pilihan kesulitan, panel craft (12 resep),
-// panel Workshop (upgrade permanen pakai Bintang), jeda, game over, victory.
-import { CRAFTS, DIFFICULTIES, FEATS, FONT, PALETTE, UPGRADES, VIEW } from './config.js';
+// Layar UI di canvas: judul + cara main + pilihan kesulitan, panel craft (16 resep,
+// tech tree Kayu/Batu/Besi), panel Workshop (10 upgrade permanen pakai Bintang),
+// panel pedagang keliling (TraderSystem), jeda, game over, victory.
+import { CRAFTS, DIFFICULTIES, FEATS, FONT, PALETTE, RELICS, TRADER_OFFERS, UPGRADES, VIEW } from './config.js';
 import { nextCost, upgradeLevel } from './meta.js';
 import { isTouchDevice } from './input.js';
 import { roundRect } from './render.js';
 
-// Tombol keyboard untuk 14 resep craft (indeks 0..13).
-export const CRAFT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'z', 'x'];
+// Tombol keyboard untuk 16 resep craft (indeks 0..15).
+export const CRAFT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'z', 'x', 'c', 'v'];
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -19,7 +20,20 @@ export function costText(cost) {
   if (cost.wood) parts.push(`🪵${cost.wood}`);
   if (cost.stone) parts.push(`🪨${cost.stone}`);
   if (cost.berry) parts.push(`🫐${cost.berry}`);
+  if (cost.iron) parts.push(`⛏${cost.iron}`);
   return parts.join(' ');
+}
+
+// Bagian biaya per resource dengan status cukup/kurang (tooltip bahan kurang, v7).
+export function costParts(player, cost) {
+  const defs = [
+    { key: 'wood', icon: '🪵' }, { key: 'stone', icon: '🪨' },
+    { key: 'berry', icon: '🫐' }, { key: 'iron', icon: '⛏' },
+  ];
+  return defs.filter((d) => cost[d.key]).map((d) => ({
+    text: `${d.icon}${cost[d.key]}`,
+    ok: (player.inv[d.key] || 0) >= cost[d.key],
+  }));
 }
 
 export function canAfford(player, craft) {
@@ -27,7 +41,8 @@ export function canAfford(player, craft) {
   if (craft.kind === 'tool' && player.tools[craft.id]) return false;
   return (player.inv.wood >= (craft.cost.wood || 0))
     && (player.inv.stone >= (craft.cost.stone || 0))
-    && (player.inv.berry >= (craft.cost.berry || 0));
+    && (player.inv.berry >= (craft.cost.berry || 0))
+    && ((player.inv.iron || 0) >= (craft.cost.iron || 0));
 }
 
 export function drawTitle(ctx, state, best) {
@@ -47,10 +62,10 @@ export function drawTitle(ctx, state, best) {
   ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 96);
   ctx.shadowBlur = 0;
   ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#ffffff';
-  ctx.fillText('Survive 7 nights — gather, craft & build by day, hold the fire against 5 enemy kinds by night', VIEW.width / 2, 124);
+  ctx.fillText('Survive 7 nights — gather, craft & build by day, hold the fire against 8 enemy kinds by night', VIEW.width / 2, 124);
   ctx.font = `15px ${FONT}`;
-  ctx.fillText('14 crafts  •  12 feats  •  6 relics  •  9 workshop upgrades  •  5 enemy kinds  •  Daily quests', VIEW.width / 2, 146);
-  ctx.fillText('Weather & trader events  •  Dodge & telegraphs  •  Alpha + Bear bosses  •  Storm night 7  •  Endless  •  Touch controls', VIEW.width / 2, 166);
+  ctx.fillText('16 crafts (3-tier tech tree)  •  14 feats  •  8 relics  •  10 workshop upgrades  •  3 biomes  •  Daily quests', VIEW.width / 2, 146);
+  ctx.fillText('Boss Beruang Raja night 7  •  Status effects  •  Weather & trader  •  Dodge & telegraphs  •  Endless  •  Touch controls', VIEW.width / 2, 166);
   // Tombol Workshop pojok kanan atas + saldo Bintang.
   ctx.fillStyle = 'rgba(20,26,34,0.92)';
   roundRect(ctx, VIEW.width - 216, 14, 202, 46, 10); ctx.fill();
@@ -69,9 +84,9 @@ export function drawTitle(ctx, state, best) {
   const lines = [
     '☀ Siang: WASD gerak, tahan E untuk gather. B = craft/bangun, T = Workshop permanen.',
     '🔥 Bangun Api Unggun dulu! Isi ulang kayunya (E di dekat api) supaya tidak padam.',
-    '🌙 Malam: serigala, kelelawar & beruang datang! SPACE serang, SHIFT hindar, Q beri, R daging, F perban.',
-    '🎯 Selesaikan misi harian & kalahkan Alpha untuk relic. Bintang untuk upgrade Workshop!',
-    '🏆 Bertahan 7 malam untuk menang — malam ke-7 ada BADAI + Alpha!',
+    '🌙 Malam: serigala, kelelawar, ular, golem & beruang datang! SPACE serang, SHIFT hindar.',
+    '⛰ Jelajahi 3 biome: Gunung punya Besi untuk senjata tier atas, Rawa banyak beri.',
+    '👑 Malam ke-7: Boss BERUANG RAJA + BADAI! Bertahan 7 malam untuk menang!',
   ];
   lines.forEach((l, i) => ctx.fillText(l, VIEW.width / 2, 228 + i * 23));
   // Pilihan kesulitan.
@@ -119,24 +134,25 @@ export function titleClick(state, mx, my) {
   return null;
 }
 
-// Geometri kartu craft: 2 kolom x 7 baris untuk 14 resep.
-const CRAFT_CARD = { x0: VIEW.width / 2 - 356, y0: 140, w: 344, h: 40, dx: 368, dy: 46 };
+// Geometri kartu craft: 2 kolom x 8 baris untuk 16 resep (tech tree Kayu/Batu/Besi).
+const CRAFT_CARD = { x0: VIEW.width / 2 - 356, y0: 134, w: 344, h: 36, dx: 368, dy: 41 };
 function craftCardXY(i) {
   return { x: CRAFT_CARD.x0 + (i % 2) * CRAFT_CARD.dx, y: CRAFT_CARD.y0 + Math.floor(i / 2) * CRAFT_CARD.dy };
 }
+const TIER_COLORS = { Kayu: '#a1887f', Batu: '#90a4ae', Besi: '#ff8a65' };
 
 export function drawCraftPanel(ctx, state) {
   const p = state.player;
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, VIEW.width / 2 - 380, 70, 760, 460, 14); ctx.fill();
+  roundRect(ctx, VIEW.width / 2 - 380, 62, 760, 476, 14); ctx.fill();
   ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 3;
-  roundRect(ctx, VIEW.width / 2 - 380, 70, 760, 460, 14); ctx.stroke();
+  roundRect(ctx, VIEW.width / 2 - 380, 62, 760, 476, 14); ctx.stroke();
   ctx.textAlign = 'center';
-  ctx.font = `bold 25px ${FONT}`; ctx.fillStyle = '#ffd54f';
-  ctx.fillText('🔨 CRAFT & BANGUN  (14 resep — tombol 1–0, -, =, Z, X / klik)', VIEW.width / 2, 104);
+  ctx.font = `bold 24px ${FONT}`; ctx.fillStyle = '#ffd54f';
+  ctx.fillText('🔨 CRAFT & BANGUN  (16 resep — tech tree Kayu → Batu → Besi)', VIEW.width / 2, 96);
   ctx.font = `15px ${FONT}`; ctx.fillStyle = '#ffffff';
-  ctx.fillText(`🪵 Kayu ${p.inv.wood}   🪨 Batu ${p.inv.stone}   🫐 Beri ${p.inv.berry}   🥩 Daging ${p.inv.meat}   🍳 Matang ${p.inv.cooked}   🩹 Perban ${p.bandages}   ⭐ ${state.meta ? state.meta.stars : 0}`, VIEW.width / 2, 126);
+  ctx.fillText(`🪵 Kayu ${p.inv.wood}   🪨 Batu ${p.inv.stone}   🫐 Beri ${p.inv.berry}   ⛏ Besi ${p.inv.iron || 0}   🥩 Daging ${p.inv.meat}   🍳 Matang ${p.inv.cooked}   🩹 Perban ${p.bandages}   ⭐ ${state.meta ? state.meta.stars : 0}`, VIEW.width / 2, 120);
   CRAFTS.forEach((c, i) => {
     const { x, y } = craftCardXY(i);
     const w = CRAFT_CARD.w, h = CRAFT_CARD.h;
@@ -147,19 +163,36 @@ export function drawCraftPanel(ctx, state) {
     roundRect(ctx, x, y, w, h, 9); ctx.fill();
     ctx.strokeStyle = locked ? '#ffd54f' : ok && !owned ? '#ffd54f' : '#607d8b'; ctx.lineWidth = 2;
     roundRect(ctx, x, y, w, h, 9); ctx.stroke();
+    // Badge tier tech tree (Kayu/Batu/Besi) di kiri kartu.
+    ctx.fillStyle = TIER_COLORS[c.tier] || '#90a4ae';
+    roundRect(ctx, x + 6, y + 5, 40, 12, 5); ctx.fill();
+    ctx.font = `bold 8.5px ${FONT}`; ctx.fillStyle = '#102027'; ctx.textAlign = 'center';
+    ctx.fillText((c.tier || '').toUpperCase(), x + 26, y + 14.5);
     ctx.textAlign = 'left';
-    ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${CRAFT_KEYS[i]}. ${locked ? '🔒 ' : ''}${c.name}${owned ? ' ✓' : ''}`, x + 12, y + 17);
+    ctx.font = `bold 13.5px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${CRAFT_KEYS[i]}. ${locked ? '🔒 ' : ''}${c.name}${owned ? ' ✓' : ''}`, x + 52, y + 16);
+    // Biaya per resource: hijau = cukup, merah = kurang (tooltip bahan kurang).
     ctx.textAlign = 'right';
-    ctx.font = `bold 12px ${FONT}`; ctx.fillStyle = '#ffd54f';
-    ctx.fillText(locked ? `Buka: ${c.unlockStars} ⭐` : costText(c.cost), x + w - 12, y + 17);
+    ctx.font = `bold 12px ${FONT}`;
+    if (locked) {
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText(`Buka: ${c.unlockStars} ⭐`, x + w - 12, y + 16);
+    } else {
+      const parts = costParts(p, c.cost);
+      let cx = x + w - 12;
+      for (let pi = parts.length - 1; pi >= 0; pi--) {
+        ctx.fillStyle = parts[pi].ok ? '#a5d6a7' : '#ef5350';
+        ctx.fillText(parts[pi].text, cx, y + 16);
+        cx -= ctx.measureText(parts[pi].text).width + 8;
+      }
+    }
     ctx.textAlign = 'left';
-    ctx.font = `10.5px ${FONT}`; ctx.fillStyle = '#b0bec5';
-    ctx.fillText(locked ? 'Klik untuk membuka permanen pakai Bintang' : c.desc, x + 12, y + 33);
+    ctx.font = `10px ${FONT}`; ctx.fillStyle = '#b0bec5';
+    ctx.fillText(locked ? 'Klik untuk membuka permanen pakai Bintang' : c.desc, x + 52, y + 30);
   });
   ctx.textAlign = 'center';
   ctx.font = `14px ${FONT}`; ctx.fillStyle = '#b0bec5';
-  ctx.fillText('Bangunan ditaruh di depan karakter. Tekan B / ESC untuk tutup.', VIEW.width / 2, 500);
+  ctx.fillText('Bangunan ditaruh di depan karakter. Besi ditambang di biome Gunung ⛰. Tekan B / ESC untuk tutup.', VIEW.width / 2, 516);
 }
 
 export function craftClick(state, mx, my) {
@@ -170,8 +203,8 @@ export function craftClick(state, mx, my) {
   return -1;
 }
 
-// Geometri kartu Workshop: 3 kolom x 3 baris untuk 9 upgrade.
-const WS_CARD = { x0: VIEW.width / 2 - 378, y0: 152, w: 240, h: 88, dx: 252, dy: 96 };
+// Geometri kartu Workshop: 3 kolom x 4 baris untuk 10 upgrade.
+const WS_CARD = { x0: VIEW.width / 2 - 378, y0: 148, w: 240, h: 70, dx: 252, dy: 76 };
 function wsCardXY(i) {
   return { x: WS_CARD.x0 + (i % 3) * WS_CARD.dx, y: WS_CARD.y0 + Math.floor(i / 3) * WS_CARD.dy };
 }
@@ -200,28 +233,84 @@ export function drawWorkshopPanel(ctx, state) {
     ctx.strokeStyle = afford ? '#ffd54f' : '#607d8b'; ctx.lineWidth = 2;
     roundRect(ctx, x, y, w, h, 10); ctx.stroke();
     ctx.textAlign = 'left';
-    ctx.font = `bold 14.5px ${FONT}`; ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${i + 1}. ${u.icon} ${u.name}`, x + 12, y + 26);
-    ctx.font = `11.5px ${FONT}`; ctx.fillStyle = '#b0bec5';
-    ctx.fillText(u.desc, x + 12, y + 47);
+    ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${i + 1}. ${u.icon} ${u.name}`, x + 12, y + 22);
+    ctx.font = `11px ${FONT}`; ctx.fillStyle = '#b0bec5';
+    ctx.fillText(u.desc, x + 12, y + 40);
     // Pip level + harga.
-    ctx.font = `13px ${FONT}`; ctx.fillStyle = '#ffd54f';
+    ctx.font = `12.5px ${FONT}`; ctx.fillStyle = '#ffd54f';
     const pips = '●'.repeat(lvl) + '○'.repeat(u.max - lvl);
-    ctx.fillText(`Lv ${lvl}/${u.max}  ${pips}`, x + 12, y + 71);
+    ctx.fillText(`Lv ${lvl}/${u.max}  ${pips}`, x + 12, y + 60);
     ctx.textAlign = 'right';
-    ctx.font = `bold 15px ${FONT}`;
+    ctx.font = `bold 14px ${FONT}`;
     ctx.fillStyle = maxed ? '#a5d6a7' : afford ? '#ffd54f' : '#78909c';
-    ctx.fillText(maxed ? 'MAX ✓' : `⭐ ${cost}`, x + w - 12, y + 71);
+    ctx.fillText(maxed ? 'MAX ✓' : `⭐ ${cost}`, x + w - 12, y + 60);
   });
   ctx.textAlign = 'center';
   ctx.font = `14px ${FONT}`; ctx.fillStyle = '#b0bec5';
-  ctx.fillText('Tombol 1–9 / klik untuk beli. Upgrade berlaku langsung & permanen. T / ESC tutup.', VIEW.width / 2, 500);
+  ctx.fillText('Tombol 1–0 / klik untuk beli. Upgrade berlaku langsung & permanen. T / ESC tutup.', VIEW.width / 2, 500);
 }
 
 export function workshopClick(mx, my) {
   for (let i = 0; i < UPGRADES.length; i++) {
     const { x, y } = wsCardXY(i);
     if (mx >= x && mx <= x + WS_CARD.w && my >= y && my <= y + WS_CARD.h) return i;
+  }
+  return -1;
+}
+
+// --- Panel pedagang keliling (v7, TraderSystem): daftar tawaran terbaca jelas ---
+const TR_CARD = { x0: VIEW.width / 2 - 320, y0: 168, w: 640, h: 46, dy: 54 };
+function traderCardXY(i) {
+  return { x: TR_CARD.x0, y: TR_CARD.y0 + i * TR_CARD.dy };
+}
+function offerAffordable(player, offer) {
+  if (offer.give.relic && player.relics.length === 0) return false;
+  for (const k of ['wood', 'stone', 'berry', 'iron']) {
+    if ((offer.give[k] || 0) > (player.inv[k] || 0)) return false;
+  }
+  return true;
+}
+export function drawTraderPanel(ctx, state) {
+  const p = state.player;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  ctx.fillStyle = PALETTE.panel;
+  roundRect(ctx, VIEW.width / 2 - 360, 80, 720, 440, 14); ctx.fill();
+  ctx.strokeStyle = '#ce93d8'; ctx.lineWidth = 3;
+  roundRect(ctx, VIEW.width / 2 - 360, 80, 720, 440, 14); ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.font = `bold 26px ${FONT}`; ctx.fillStyle = '#e1bee7';
+  ctx.fillText('🧑‍🌾 PEDAGANG KELILING', VIEW.width / 2, 118);
+  ctx.font = `15px ${FONT}`; ctx.fillStyle = '#ffffff';
+  ctx.fillText(`🪵 ${p.inv.wood}   🪨 ${p.inv.stone}   🫐 ${p.inv.berry}   ⛏ ${p.inv.iron || 0}   🩹 ${p.bandages}   ⭐ ${state.meta ? state.meta.stars : 0}   Relic: ${p.relics.length}/3`, VIEW.width / 2, 144);
+  TRADER_OFFERS.forEach((o, i) => {
+    const { x, y } = traderCardXY(i);
+    const ok = offerAffordable(p, o);
+    ctx.fillStyle = ok ? '#37474f' : '#263238';
+    roundRect(ctx, x, y, TR_CARD.w, TR_CARD.h, 9); ctx.fill();
+    ctx.strokeStyle = ok ? '#ce93d8' : '#607d8b'; ctx.lineWidth = 2;
+    roundRect(ctx, x, y, TR_CARD.w, TR_CARD.h, 9); ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#ffffff';
+    let label = o.label;
+    if (o.give.relic) {
+      const first = RELICS.find((r) => r.id === p.relics[0]);
+      label = first ? `Jual ${first.icon} ${first.name} → 3 Bintang` : 'Jual 1 Relic → 3 Bintang (tidak punya relic)';
+    }
+    ctx.fillText(`${i + 1}. ${label}`, x + 18, y + 29);
+    ctx.textAlign = 'right';
+    ctx.font = `bold 14px ${FONT}`;
+    ctx.fillStyle = ok ? '#a5d6a7' : '#ef5350';
+    ctx.fillText(ok ? 'TUKAR ✓' : 'BAHAN KURANG', x + TR_CARD.w - 18, y + 29);
+  });
+  ctx.textAlign = 'center';
+  ctx.font = `14px ${FONT}`; ctx.fillStyle = '#b0bec5';
+  ctx.fillText('Tombol 1–6 / klik untuk tukar. E / ESC tutup.', VIEW.width / 2, 500);
+}
+export function traderClick(mx, my) {
+  for (let i = 0; i < TRADER_OFFERS.length; i++) {
+    const { x, y } = traderCardXY(i);
+    if (mx >= x && mx <= x + TR_CARD.w && my >= y && my <= y + TR_CARD.h) return i;
   }
   return -1;
 }
@@ -292,39 +381,69 @@ export function drawPaused(ctx) {
 export function drawEndScreen(ctx, state, best, victory) {
   ctx.fillStyle = victory ? 'rgba(27,94,32,0.88)' : 'rgba(40,10,10,0.88)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  const cx = VIEW.width / 2;
   ctx.textAlign = 'center';
-  ctx.font = `bold 48px ${FONT}`;
+  ctx.font = `bold 46px ${FONT}`;
   ctx.fillStyle = victory ? '#ffd54f' : '#ef9a9a';
-  ctx.fillText(victory ? '🏆 KAMU BERTAHAN 7 MALAM!' : '💀 GAME OVER', VIEW.width / 2, 110);
-  ctx.font = `bold 22px ${FONT}`; ctx.fillStyle = '#ffffff';
-  ctx.fillText(`Bertahan: ${state.nightsSurvived} malam  •  Rekor: ${best} malam  •  Kesulitan: ${state.difficulty.name}`, VIEW.width / 2, 152);
+  ctx.fillText(victory ? '🏆 KAMU BERTAHAN 7 MALAM!' : '💀 GAME OVER', cx, 100);
+  ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = '#ffffff';
+  ctx.fillText(`Bertahan: ${state.nightsSurvived} malam  •  Rekor: ${best} malam  •  Kesulitan: ${state.difficulty.name}`, cx, 134);
   const p = state.player;
-  ctx.font = `16px ${FONT}`;
-  ctx.fillText(`🪵 Kayu terkumpul ${p.stats.woodGathered}   🐺 Musuh dikalahkan ${p.stats.wolvesKilled}   🔨 Bangunan ${p.stats.built}`, VIEW.width / 2, 184);
-  ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#ffd54f';
-  ctx.fillText(`⭐ Bintang didapat run ini: ${state.starsEarned || 0}   •   Total Bintang: ${state.meta ? state.meta.stars : 0} (T = Workshop)`, VIEW.width / 2, 208);
-  // Telemetri lokal (Fase 4): penyebab akhir run + jumlah run tercatat.
   const tele = state.meta ? state.meta.telemetry : null;
-  if (tele && tele.lastCause) {
-    ctx.font = `14px ${FONT}`; ctx.fillStyle = '#ffab91';
-    ctx.fillText(victory ? `🏆 ${tele.lastCause}  •  Run ke-${tele.runs}` : `☠ Penyebab: ${tele.lastCause} (malam ${tele.lastNight})  •  Run ke-${tele.runs}`, VIEW.width / 2, 232);
+  // Panel statistik rapi: dua kolom label:nilai sejajar + baris penuh untuk relic & penyebab.
+  const statPairs = [
+    [`🪵 Kayu terkumpul`, `${p.stats.woodGathered}`, `⭐ Bintang run ini`, `${state.starsEarned || 0}`],
+    [`🐺 Musuh dikalahkan`, `${p.stats.wolvesKilled}`, `⭐ Total Bintang`, `${state.meta ? state.meta.stars : 0}`],
+    [`🔨 Bangunan dibuat`, `${p.stats.built}`, `🔁 Run ke`, tele ? `${tele.runs}` : `-`],
+  ];
+  const extraLines = [];
+  if (p.relics && p.relics.length > 0) {
+    const names = p.relics.map((id) => { const r = RELICS.find((x) => x.id === id); return r ? `${r.icon} ${r.name}` : id; }).join(', ');
+    extraLines.push({ text: `✨ Relic terkumpul: ${names}`, color: '#ffe082' });
   }
-  // Feats (12: 3 kolom x 4 baris).
+  if (tele && tele.lastCause) {
+    extraLines.push({ text: victory ? `🏆 ${tele.lastCause}` : `☠ Penyebab: ${tele.lastCause} (malam ${tele.lastNight})`, color: '#ffab91' });
+  }
+  const panelX = cx - 340, panelW = 680, panelY = 146;
+  const rowH = 22, panelH = 14 + statPairs.length * rowH + extraLines.length * rowH + 6;
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, VIEW.width / 2 - 360, 244, 720, 218, 12); ctx.fill();
+  roundRect(ctx, panelX, panelY, panelW, panelH, 12); ctx.fill();
   ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 2;
-  roundRect(ctx, VIEW.width / 2 - 360, 244, 720, 218, 12); ctx.stroke();
-  ctx.font = `bold 19px ${FONT}`; ctx.fillStyle = '#ffd54f';
-  ctx.fillText(`⭐ FEATS (${state.featsEarned.size}/${FEATS.length})`, VIEW.width / 2, 272);
+  roundRect(ctx, panelX, panelY, panelW, panelH, 12); ctx.stroke();
+  statPairs.forEach(([l1, v1, l2, v2], i) => {
+    const y = panelY + 28 + i * rowH;
+    ctx.font = `15px ${FONT}`; ctx.fillStyle = '#cfd8dc'; ctx.textAlign = 'left';
+    ctx.fillText(l1, panelX + 20, y);
+    ctx.fillText(l2, cx + 20, y);
+    ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right';
+    ctx.fillText(v1, cx - 20, y);
+    ctx.fillText(v2, panelX + panelW - 20, y);
+  });
+  extraLines.forEach((line, i) => {
+    const y = panelY + 28 + statPairs.length * rowH + i * rowH;
+    ctx.font = `13.5px ${FONT}`; ctx.fillStyle = line.color; ctx.textAlign = 'left';
+    ctx.fillText(line.text, panelX + 20, y);
+  });
+  ctx.font = `11px ${FONT}`; ctx.fillStyle = '#90a4ae'; ctx.textAlign = 'right';
+  ctx.fillText('(T = Workshop)', panelX + panelW - 20, panelY + panelH - 8);
+  // Feats (14: 3 kolom x 5 baris) — panel mengikuti tinggi panel statistik.
+  const featsY = panelY + panelH + 8, featsH = 462 - featsY;
+  ctx.fillStyle = PALETTE.panel;
+  roundRect(ctx, cx - 360, featsY, 720, featsH, 12); ctx.fill();
+  ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 2;
+  roundRect(ctx, cx - 360, featsY, 720, featsH, 12); ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = '#ffd54f';
+  ctx.fillText(`⭐ FEATS (${state.featsEarned.size}/${FEATS.length})`, cx, featsY + 24);
   FEATS.forEach((f, i) => {
     const col = i % 3, row = Math.floor(i / 3);
-    const x = VIEW.width / 2 - 340 + col * 238, y = 298 + row * 40;
+    const x = cx - 340 + col * 238, y = featsY + 42 + row * 25;
     const got = state.featsEarned.has(f.id);
     ctx.textAlign = 'left';
-    ctx.font = `13.5px ${FONT}`; ctx.fillStyle = got ? '#a5d6a7' : '#78909c';
+    ctx.font = `12.5px ${FONT}`; ctx.fillStyle = got ? '#a5d6a7' : '#78909c';
     ctx.fillText(`${got ? '✅' : '⬜'} ${f.name}`, x, y);
-    ctx.font = `10px ${FONT}`; ctx.fillStyle = '#90a4ae';
-    ctx.fillText(f.desc, x, y + 14);
+    ctx.font = `9px ${FONT}`; ctx.fillStyle = '#90a4ae';
+    ctx.fillText(f.desc, x, y + 11);
   });
   ctx.textAlign = 'center';
   if (victory) {
