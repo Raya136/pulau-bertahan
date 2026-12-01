@@ -41,12 +41,16 @@ export function drawTitle(ctx, state, best) {
   ctx.font = `bold 56px ${FONT}`;
   ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 8;
   ctx.strokeText('PULAU BERTAHAN', VIEW.width / 2, 96);
+  // Glow hangat di belakang judul supaya lebih menonjol di atas pulau.
+  ctx.shadowColor = 'rgba(255,170,40,0.6)'; ctx.shadowBlur = 20;
   ctx.fillStyle = '#ffd54f';
   ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 96);
+  ctx.shadowBlur = 0;
   ctx.font = `bold 17px ${FONT}`; ctx.fillStyle = '#ffffff';
-  ctx.fillText('Survive 7 nights — gather, craft & build by day, hold the fire against 5 enemy kinds by night', VIEW.width / 2, 126);
+  ctx.fillText('Survive 7 nights — gather, craft & build by day, hold the fire against 5 enemy kinds by night', VIEW.width / 2, 124);
   ctx.font = `15px ${FONT}`;
-  ctx.fillText('14 crafts  •  12 feats  •  6 relics  •  9 workshop upgrades  •  Daily quests  •  Alpha + Bear bosses  •  Storm night 7  •  Endless', VIEW.width / 2, 150);
+  ctx.fillText('14 crafts  •  12 feats  •  6 relics  •  9 workshop upgrades  •  5 enemy kinds  •  Daily quests', VIEW.width / 2, 146);
+  ctx.fillText('Weather & trader events  •  Dodge & telegraphs  •  Alpha + Bear bosses  •  Storm night 7  •  Endless  •  Touch controls', VIEW.width / 2, 166);
   // Tombol Workshop pojok kanan atas + saldo Bintang.
   ctx.fillStyle = 'rgba(20,26,34,0.92)';
   roundRect(ctx, VIEW.width - 216, 14, 202, 46, 10); ctx.fill();
@@ -56,11 +60,11 @@ export function drawTitle(ctx, state, best) {
   ctx.fillText(`🔨 WORKSHOP (T)  ⭐ ${state.meta ? state.meta.stars : 0}`, VIEW.width - 115, 43);
   // Cara main.
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, VIEW.width / 2 - 330, 172, 660, 168, 12); ctx.fill();
+  roundRect(ctx, VIEW.width / 2 - 330, 178, 660, 162, 12); ctx.fill();
   ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 2;
-  roundRect(ctx, VIEW.width / 2 - 330, 172, 660, 168, 12); ctx.stroke();
+  roundRect(ctx, VIEW.width / 2 - 330, 178, 660, 162, 12); ctx.stroke();
   ctx.font = `bold 16px ${FONT}`; ctx.fillStyle = '#ffd54f';
-  ctx.fillText('CARA MAIN', VIEW.width / 2, 198);
+  ctx.fillText('CARA MAIN', VIEW.width / 2, 204);
   ctx.font = `14px ${FONT}`; ctx.fillStyle = '#ffffff';
   const lines = [
     '☀ Siang: WASD gerak, tahan E untuk gather. B = craft/bangun, T = Workshop permanen.',
@@ -69,7 +73,7 @@ export function drawTitle(ctx, state, best) {
     '🎯 Selesaikan misi harian & kalahkan Alpha untuk relic. Bintang untuk upgrade Workshop!',
     '🏆 Bertahan 7 malam untuk menang — malam ke-7 ada BADAI + Alpha!',
   ];
-  lines.forEach((l, i) => ctx.fillText(l, VIEW.width / 2, 222 + i * 24));
+  lines.forEach((l, i) => ctx.fillText(l, VIEW.width / 2, 228 + i * 23));
   // Pilihan kesulitan.
   ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#ffffff';
   ctx.fillText('TINGKAT KESULITAN (klik atau tombol 1/2/3):', VIEW.width / 2, 374);
@@ -95,10 +99,12 @@ export function drawTitle(ctx, state, best) {
   ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 509);
   ctx.font = `14px ${FONT}`;
   ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 558);
-  // Petunjuk kontrol sentuh: hanya di HP/tablet, desktop tidak berubah.
+  // Petunjuk kontrol: HP/tablet dapat petunjuk sentuh, desktop dapat strip kontrol lengkap.
+  ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#ffe082';
   if (isTouchDevice) {
-    ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#ffe082';
     ctx.fillText('📱 Di HP: joystick + tombol sentuh (SERANG / AMBIL / CRAFT) muncul otomatis saat bermain', VIEW.width / 2, 582);
+  } else {
+    ctx.fillText('🎮 WASD Gerak  •  E Gather  •  SPACE Serang  •  SHIFT Hindar  •  Q/R/F Makan & Sembuh  •  B Craft  •  T Workshop  •  M Suara  •  P Jeda', VIEW.width / 2, 582);
   }
 }
 
