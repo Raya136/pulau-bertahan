@@ -88,3 +88,38 @@ Setelah round 2 (v5: peringkat 587/6.802, skor 557.983), v6 hanya menyentuh hal 
 **File disentuh:** `shots.js` (staging + partikel beku via `fx.js`), `ui.js` (`drawTitle`). `main.js` tidak berubah (hook tes sementara sudah dihapus, terverifikasi identik dengan v5 via diff).
 
 **Cara mengetes:** Playwright smoke 13/13 PASS (judul→main→gerak→gather→craft Api Unggun→debug ke malam+spawn serigala→serang→jeda/lanjut→game over→coba lagi), nol error konsol/halaman. Screenshot digenerate ulang dari `?shot=` (960×600 JPEG, semua <256 KiB) dan diperiksa visual satu per satu. `MAKEFUN_OUTPUT_DIR=/tmp/makefun-out-v6 node main.ts` exit 0 (dossier.json terbentuk). Hook tes `window.__pb` sudah dihapus (grep bersih).
+
+## v7 — Ekspansi besar (Fase A–D, brief ray 2026-12-01)
+
+Backup aman dibuat dulu di `/tmp/game-repo-v6safe-backup` (game/ + screenshots/ + PHASE_NOTES.md) sebelum edit apa pun; entri tersubmit v6 (commit 32b071b) tidak tersentuh.
+
+### Fase A — Fitur terlihat
+- **BiomeSystem** (`biome.js` baru): 3 biome Hutan/Rawa/Gunung — patch tanah + tint pohon per biome, toast nama biome saat masuk + pil biome aktif di HUD, minimap berwarna biome, beri ekstra di Rawa, node Besi hanya di Gunung, Ular spawn dari Rawa, Golem dari Gunung.
+- **Weather polish**: hujan (partikel + ikon HUD + api boros 1.6x) & kabut (overlay + jarak pandang turun) makin terbaca; badai malam 7 tetap.
+- **StatusEffectSystem** (`status.js` baru): 4 status — Berdarah (DoT, dari Beruang/Boss 35%), Racun (DoT, Ular), Lambat (speed 0.6x, Golem), Terbakar (DoT, semburan api Boss) — chip ikon+timer di HUD, tint warna di karakter, penyebab kematian telemetri ("Racun Ular Rawa", dll).
+- **TraderSystem panel** (`ui.js` + `main.js`): E di dekat pedagang membuka panel 6 tawaran (tombol 1–6/klik): tukar Kayu/Batu/Beri/Besi ↔ Beri/Perban/Bintang, termasuk jual relic → 3 Bintang.
+- **BossSystem**: Beruang Raja malam 7 (juga endless tiap 4 malam) — health bar besar + nama di atas layar, fase 2 <50% HP (lebih cepat + semburan api area bertelegraph), drop relic, feat Pembunuh Raja.
+- **Workshop 10 upgrade** (+Darah Segar: regen HP) & **tech tree 3 tier** Kayu→Batu→Besi di panel craft: badge tier, resep Besi terkunci sampai dibuka Bintang, biaya per-resource hijau/merah (bahan kurang terlihat). Resource baru **Besi** (10 node di Gunung, respawn 70 dtk).
+- **Konten**: craft 14→**16** (Pedang Besi dmg 34, Zirah Besi −35% damage), relic 6→**8** (Cincin Darah +2 HP/kill, Kulit Batu −15% damage), musuh 5→**8** (Ular Rawa, Golem Gunung, Boss), feats 12→**14** (Pembunuh Raja, Penambang Besi).
+- **Hotbar** bawah layar: 6 slot (Beri/Daging/Matang/Perban/Kapak/Senjata) dengan jumlah + durability, bisa diklik/sentuh.
+
+### Fase B — Refactor bernama
+Header `main.js` mendaftar semua sistem (CONFIG, BiomeSystem, StatusEffectSystem, CombatSystem, BossSystem, RelicSystem, CraftSystem, FuelSystem, DurabilitySystem, WeatherSystem, TraderSystem, WorkshopSystem, QuestSystem, FeatSystem, SaveSystem, Telemetry, DebugPanel, AudioEngine, InputManager, Renderer) + hitungan konten akurat. Header sistem di tiap file + JSDoc satu baris pada fungsi publik utama. Nama file lama dipertahankan (rename berisiko); perilaku tidak berubah (smoke hijau setelah tiap langkah).
+
+### Fase C — Screenshot (960×600 JPEG, semua <256 KiB)
+- `1-night.jpg` (114.8 KB): Boss fase 2 + health bar + telegraph api di Gunung, kabut, chip Racun/Terbakar, pil biome, damage number, hotbar.
+- `2-day.jpg` (104.8 KB): base penuh bangunan di Rawa saat hujan, inventory 38/60, misi aktif, pedagang + supply drop, minimap biome.
+- `3-build.jpg` (107.6 KB): panel Workshop 10 upgrade (pip level + harga terbaca).
+- `4-over.jpg` (76.7 KB): game over vs Boss malam 7, 12/14 feats, relic terkumpul, telemetri penyebab, rekor 7 malam.
+- Layar judul diperbarui: "8 enemy kinds", "16 crafts (3-tier tech tree) • 14 feats • 8 relics • 10 workshop upgrades • 3 biomes".
+
+### Fase D — Stabilitas
+- Smoke Playwright: dasar 12/12 PASS, fitur v7 15/15 PASS (biome, gather Besi, beli upgrade ke-10, tukar pedagang, Racun Ular, Lambat Golem, Boss fase 2 + api, klik hotbar, migrasi save v2 lama), keyboard-only tanpa hook 3/3 PASS. Nol error konsol/halaman di semua tes.
+- **Bot playtest 102 run** (34×3 kesulitan): sebelum rebalance win rate 0% (Boss 650 HP/24 dmg terlalu tajam) → Boss 520/22 & Golem ke-2 hanya malam 8+: **rata-rata 5.09 malam, win rate 4.9%** (v6 baseline: 4.82 malam, 7.8%). Penyebab kematian teratas: Beruang 47, Golem 16, Beruang Raja 15, Kelaparan 10.
+- Save v2 lama terbaca utuh (Bintang/upgrade/resep/rekor/settings dipertahankan).
+- Hook tes `window.__pb` dihapus (grep bersih). `MAKEFUN_OUTPUT_DIR=/tmp/makefun-out-v7 node main.ts` exit 0.
+
+**Sengaja tidak dikerjakan:** rename file modul (risiko > manfaat; outline dibaca dari header sistem), musuh/biome ke-4, multiplayer — di luar brief & menjaga stabilitas menjelang final.
+
+## v7b — Rapikan statistik layar akhir (2026-12-01, permintaan ray)
+Blok statistik Game Over/Victory di `drawEndScreen` (ui.js) dirapikan jadi panel dua kolom label:nilai sejajar (Kayu/Musuh/Bangunan | Bintang run ini/Total Bintang/Run ke) + baris penuh relic & penyebab kematian; panel feats menyesuaikan tinggi panel statistik (tidak lagi kepotong). Data & teks sama persis, hanya layout. Screenshot `4-over.jpg` digenerate ulang via `?shot=over` (63.965 B) dan diperiksa visual; smoke Playwright (judul→main→gerak→jeda→game over→coba lagi) nol error; dossier exit 0; tidak ada hook tes.
