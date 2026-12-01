@@ -7,14 +7,14 @@ export const VIEW = { width: 960, height: 600 };
 export const WORLD = { width: 2200, height: 1600, cx: 1100, cy: 800, rx: 1020, ry: 720 };
 export const STEP = 1 / 60;
 
-export const DAY_SECONDS = 55;
-export const NIGHT_SECONDS = 40;
+export const DAY_SECONDS = 100;
+export const NIGHT_SECONDS = 75;
 export const VICTORY_NIGHT = 7;
 
 export const DIFFICULTIES = [
-  { id: 'santai', name: 'Santai', hungerRate: 0.55, wolfBonus: 0, wolfDamage: 0.7, desc: 'Lapar lambat, serigala lemah' },
-  { id: 'normal', name: 'Normal', hungerRate: 0.85, wolfBonus: 1, wolfDamage: 1.0, desc: 'Pengalaman seimbang' },
-  { id: 'berat', name: 'Berat', hungerRate: 1.2, wolfBonus: 2, wolfDamage: 1.35, desc: 'Lapar cepat, serigala ganas' },
+  { id: 'santai', name: 'Santai', hungerRate: 0.3, wolfBonus: 0, wolfDamage: 0.7, desc: 'Lapar lambat, serigala lemah' },
+  { id: 'normal', name: 'Normal', hungerRate: 0.46, wolfBonus: 1, wolfDamage: 1.0, desc: 'Pengalaman seimbang' },
+  { id: 'berat', name: 'Berat', hungerRate: 0.65, wolfBonus: 2, wolfDamage: 1.35, desc: 'Lapar cepat, serigala ganas' },
 ];
 
 // 16 craft/build — angka di judul entri harus sama dengan daftar ini.
@@ -159,8 +159,8 @@ export const PLAYER_KNOCKBACK_BEAR = 24; // dorongan dari Beruang lebih kuat
 
 // --- Tuning tensi survival (Fase 2) ---
 export const FIRE_FUEL_MAX = 100; // kapasitas bahan bakar api
-export const CAMPFIRE_FUEL_DRAIN = 100 / 150; // fuel/detik: tangki penuh ~150 dtk
-export const MENARA_FUEL_DRAIN = 100 / 180; // menara lebih hemat: ~180 dtk
+export const CAMPFIRE_FUEL_DRAIN = 100 / 275; // fuel/detik: tangki penuh ~275 dtk (sebanding siklus siang+malam yang lebih panjang)
+export const MENARA_FUEL_DRAIN = 100 / 330; // menara lebih hemat: ~330 dtk
 export const FUEL_PER_WOOD = 30; // 1 kayu menambah fuel sebanyak ini
 export const FIRE_LOW_FUEL = 30; // di bawah ini cahaya menyusut & indikator memerah
 // Durability alat: jumlah pemakaian sebelum rusak (bisa craft ulang).
