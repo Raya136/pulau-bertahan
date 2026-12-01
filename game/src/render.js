@@ -777,55 +777,60 @@ export function drawNightOverlay(ctx, state, cam) {
 /** HUD lengkap: health/hunger, inventory, relic, misi, biome, status effect, boss bar, hotbar, minimap. */
 export function drawHUD(ctx, state) {
   const p = state.player;
-  // Panel kiri atas: Health + Hunger + Hari/Malam + Bintang + indikator dodge.
+  // Panel kiri atas (ringkas v7d): Health + Hunger + Hari/Malam + Bintang + indikator dodge.
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, 12, 12, 300, 146, 10); ctx.fill();
+  roundRect(ctx, 10, 10, 252, 106, 9); ctx.fill();
   ctx.strokeStyle = PALETTE.panelBorder; ctx.lineWidth = 2;
-  roundRect(ctx, 12, 12, 300, 146, 10); ctx.stroke();
-  bar(ctx, 24, 24, 220, 16, p.hp / p.maxHp, PALETTE.health, `❤ Health ${Math.ceil(p.hp)}/${p.maxHp}`);
-  bar(ctx, 24, 48, 220, 16, p.hunger / p.maxHunger, PALETTE.hunger, `🍖 Hunger ${Math.ceil(p.hunger)}`);
-  ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = PALETTE.text;
+  roundRect(ctx, 10, 10, 252, 106, 9); ctx.stroke();
+  bar(ctx, 20, 18, 182, 13, p.hp / p.maxHp, PALETTE.health, `❤ Health ${Math.ceil(p.hp)}/${p.maxHp}`);
+  bar(ctx, 20, 35, 182, 13, p.hunger / p.maxHunger, PALETTE.hunger, `🍖 Hunger ${Math.ceil(p.hunger)}`);
+  // Jam fase sebagai bar tipis di bawah Hunger (pengganti kotak kuning besar lama).
+  const pct = state.phase === 'day' ? state.phaseT / state.dayLen : state.phaseT / state.nightLen;
+  ctx.fillStyle = '#37474f'; ctx.fillRect(20, 52, 182, 4);
+  ctx.fillStyle = state.phase === 'day' ? '#ffd54f' : '#5c6bc0';
+  ctx.fillRect(20, 52, 182 * Math.max(0, Math.min(1, pct)), 4);
+  ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = PALETTE.text;
   const phase = state.phase === 'day' ? `☀ Hari ${state.dayNumber}` : `🌙 Malam ${state.nightNumber}`;
   const weatherTxt = state.storm ? '  ⛈ BADAI!' : state.weather === 'rain' ? '  🌧 Hujan' : state.weather === 'fog' ? '  🌫 Kabut' : '';
-  ctx.fillText(phase + weatherTxt, 24, 90);
-  ctx.font = `12px ${FONT}`; ctx.fillStyle = PALETTE.muted;
-  ctx.fillText(state.phase === 'day' ? 'Kumpulkan & bangun sebelum malam!' : 'Bertahan! Jaga api unggun!', 24, 106);
-  ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#ffd54f';
-  ctx.fillText(`⭐ Bintang: ${state.meta ? state.meta.stars : 0}`, 24, 126);
-  ctx.font = `11px ${FONT}`; ctx.fillStyle = PALETTE.muted;
-  ctx.fillText('T = Workshop', 150, 126);
-  ctx.fillText(isMuted() ? '🔇 M = Suara' : '🔊 M = Suara', 222, 126);
+  ctx.fillText(phase + weatherTxt, 20, 70);
+  ctx.font = `10.5px ${FONT}`; ctx.fillStyle = PALETTE.muted;
+  ctx.fillText(state.phase === 'day' ? 'Kumpulkan & bangun sebelum malam!' : 'Bertahan! Jaga api unggun!', 20, 83);
+  ctx.font = `bold 12px ${FONT}`; ctx.fillStyle = '#ffd54f';
+  ctx.fillText(`⭐ Bintang: ${state.meta ? state.meta.stars : 0}`, 20, 98);
+  ctx.font = `10px ${FONT}`; ctx.fillStyle = PALETTE.muted;
+  ctx.fillText('T = Workshop', 112, 98);
+  ctx.fillText(isMuted() ? '🔇 M = Suara' : '🔊 M = Suara', 184, 98);
   // Indikator dodge (Fase 3): bar penuh = siap, terisi ulang selama cooldown.
   const dodgePct = p.dodgeCd > 0 ? 1 - p.dodgeCd / DODGE_COOLDOWN : 1;
-  ctx.font = `11px ${FONT}`; ctx.fillStyle = PALETTE.muted;
-  ctx.fillText(isTouchDevice ? '💨 HINDAR' : '💨 SHIFT Hindar', 24, 145);
-  ctx.fillStyle = '#37474f'; ctx.fillRect(112, 137, 90, 7);
+  ctx.font = `10px ${FONT}`; ctx.fillStyle = PALETTE.muted;
+  ctx.fillText(isTouchDevice ? '💨 HINDAR' : '💨 SHIFT Hindar', 20, 111);
+  ctx.fillStyle = '#37474f'; ctx.fillRect(108, 104, 64, 6);
   ctx.fillStyle = dodgePct >= 1 ? '#4fc3f7' : '#546e7a';
-  ctx.fillRect(112, 137, 90 * Math.max(0, Math.min(1, dodgePct)), 7);
+  ctx.fillRect(108, 104, 64 * Math.max(0, Math.min(1, dodgePct)), 6);
   ctx.fillStyle = dodgePct >= 1 ? '#4fc3f7' : PALETTE.muted;
-  ctx.fillText(dodgePct >= 1 ? 'SIAP' : '...', 208, 145);
-  // Jam fase.
-  const pct = state.phase === 'day' ? state.phaseT / state.dayLen : state.phaseT / state.nightLen;
-  ctx.fillStyle = '#37474f'; ctx.fillRect(252, 24, 48, 40);
-  ctx.fillStyle = state.phase === 'day' ? '#ffd54f' : '#5c6bc0';
-  ctx.fillRect(252, 24 + 40 * pct, 48, 40 * (1 - pct));
-  // Slot relic di bawah panel kiri (3 slot).
+  ctx.fillText(dodgePct >= 1 ? 'SIAP' : '...', 176, 111);
+  // Slot relic di bawah panel kiri (3 slot, diperkecil v7d) + label supaya jelas
+  // ini slot item yang terisi saat pemain mengambil relic (drop Alpha/Boss).
+  ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffe082';
+  ctx.fillText('✨ RELIC (maks 3)', 10, 128);
   for (let i = 0; i < 3; i++) {
-    const x = 12 + i * 62, y = 166;
+    const x = 10 + i * 51, y = 134;
     const relic = RELICS.find((r) => r.id === p.relics[i]);
     ctx.fillStyle = relic ? 'rgba(62,39,35,0.92)' : 'rgba(20,26,34,0.7)';
-    roundRect(ctx, x, y, 56, 50, 8); ctx.fill();
-    ctx.strokeStyle = relic ? '#ffd54f' : '#455a64'; ctx.lineWidth = 1.6;
-    roundRect(ctx, x, y, 56, 50, 8); ctx.stroke();
+    roundRect(ctx, x, y, 46, 40, 7); ctx.fill();
+    ctx.strokeStyle = relic ? '#ffd54f' : '#455a64'; ctx.lineWidth = 1.5;
+    roundRect(ctx, x, y, 46, 40, 7); ctx.stroke();
     ctx.textAlign = 'center';
     if (relic) {
-      ctx.font = `20px ${FONT}`; ctx.fillStyle = '#ffffff';
-      ctx.fillText(relic.icon, x + 28, y + 24);
-      ctx.font = `8.5px ${FONT}`; ctx.fillStyle = '#ffe082';
-      ctx.fillText(relic.name, x + 28, y + 40);
+      ctx.font = `16px ${FONT}`; ctx.fillStyle = '#ffffff';
+      ctx.fillText(relic.icon, x + 23, y + 19);
+      ctx.font = `7.5px ${FONT}`; ctx.fillStyle = '#ffe082';
+      ctx.fillText(relic.name, x + 23, y + 33);
     } else {
-      ctx.font = `13px ${FONT}`; ctx.fillStyle = '#607d8b';
-      ctx.fillText('relic', x + 28, y + 30);
+      ctx.font = `10px ${FONT}`; ctx.fillStyle = '#90a4ae';
+      ctx.fillText('relic', x + 23, y + 17);
+      ctx.font = `8px ${FONT}`; ctx.fillStyle = '#607d8b';
+      ctx.fillText('(kosong)', x + 23, y + 29);
     }
   }
   // Panel kanan atas: Inventory (dengan kapasitas tas; Peti menambah +10).
@@ -833,67 +838,76 @@ export function drawHUD(ctx, state) {
   const cap = BASE_CAPACITY + chests * 10;
   const total = p.inv.wood + p.inv.berry + p.inv.stone + p.inv.meat + p.inv.cooked + (p.inv.iron || 0);
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, VIEW.width - 312, 12, 300, 150, 10); ctx.fill();
+  roundRect(ctx, VIEW.width - 262, 10, 252, 124, 9); ctx.fill();
   ctx.strokeStyle = PALETTE.panelBorder;
-  roundRect(ctx, VIEW.width - 312, 12, 300, 150, 10); ctx.stroke();
+  roundRect(ctx, VIEW.width - 262, 10, 252, 124, 9); ctx.stroke();
   ctx.textAlign = 'left';
-  ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = PALETTE.text;
-  ctx.fillText(`🎒 INVENTORY  ${total}/${cap}   ⛏ Besi ${p.inv.iron || 0}`, VIEW.width - 298, 34);
-  ctx.font = `15px ${FONT}`;
-  ctx.fillText(`🪵 Kayu  ${p.inv.wood}`, VIEW.width - 298, 58);
-  ctx.fillText(`🫐 Beri  ${p.inv.berry}`, VIEW.width - 190, 58);
-  ctx.fillText(`🪨 Batu  ${p.inv.stone}`, VIEW.width - 298, 82);
-  ctx.fillText(`🩹 Perban ${p.bandages}`, VIEW.width - 190, 82);
-  ctx.fillText(`🥩 Daging ${p.inv.meat}`, VIEW.width - 298, 106);
-  ctx.fillText(`🍳 Matang ${p.inv.cooked}`, VIEW.width - 190, 106);
-  ctx.font = `12px ${FONT}`; ctx.fillStyle = PALETTE.muted;
+  ctx.font = `bold 12.5px ${FONT}`; ctx.fillStyle = PALETTE.text;
+  ctx.fillText(`🎒 INVENTORY  ${total}/${cap}   ⛏ Besi ${p.inv.iron || 0}`, VIEW.width - 250, 28);
+  ctx.font = `13px ${FONT}`;
+  ctx.fillText(`🪵 Kayu  ${p.inv.wood}`, VIEW.width - 250, 49);
+  ctx.fillText(`🫐 Beri  ${p.inv.berry}`, VIEW.width - 138, 49);
+  ctx.fillText(`🪨 Batu  ${p.inv.stone}`, VIEW.width - 250, 69);
+  ctx.fillText(`🩹 Perban ${p.bandages}`, VIEW.width - 138, 69);
+  ctx.fillText(`🥩 Daging ${p.inv.meat}`, VIEW.width - 250, 89);
+  ctx.fillText(`🍳 Matang ${p.inv.cooked}`, VIEW.width - 138, 89);
+  ctx.font = `10.5px ${FONT}`; ctx.fillStyle = PALETTE.muted;
   const tools = [p.tools.axe ? 'Kapak✓' : 'Kapak–', p.tools.spearIron ? 'T.Besi✓' : p.tools.spearStone ? 'T.Batu✓' : p.tools.spearWood ? 'T.Kayu✓' : 'Tombak–', p.tools.lantern ? 'Lentera✓' : 'Lentera–', p.tools.panci ? 'Panci✓' : 'Panci–', p.tools.armor ? 'Zirah✓' : 'Zirah–'].join('  ');
-  ctx.fillText(tools, VIEW.width - 298, 124);
+  ctx.fillText(tools, VIEW.width - 250, 105);
   // Bar durability kecil untuk Kapak & Tombak (Fase 2): hijau->merah saat hampir rusak.
   const durTools = [
-    { id: 'axe', label: '🪓', x: VIEW.width - 298 },
-    { id: p.tools.spearIron ? 'spearIron' : p.tools.spearStone ? 'spearStone' : 'spearWood', label: '🔱', x: VIEW.width - 190 },
+    { id: 'axe', label: '🪓', x: VIEW.width - 250 },
+    { id: p.tools.spearIron ? 'spearIron' : p.tools.spearStone ? 'spearStone' : 'spearWood', label: '🔱', x: VIEW.width - 138 },
   ];
-  ctx.font = `10px ${FONT}`;
+  ctx.font = `9.5px ${FONT}`;
   for (const dt2 of durTools) {
     const owned = p.tools[dt2.id];
     const max = TOOL_DURABILITY[dt2.id] || 1;
     const pct = owned ? Math.max(0, (p.durability[dt2.id] || 0) / max) : 0;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(dt2.label, dt2.x, 140);
-    ctx.fillStyle = '#37474f'; ctx.fillRect(dt2.x + 16, 133, 64, 6);
+    ctx.fillText(dt2.label, dt2.x, 119);
+    ctx.fillStyle = '#37474f'; ctx.fillRect(dt2.x + 15, 113, 56, 5);
     ctx.fillStyle = !owned ? '#455a64' : pct < 0.25 ? '#ef5350' : pct < 0.5 ? '#ffb300' : '#66bb6a';
-    ctx.fillRect(dt2.x + 16, 133, 64 * pct, 6);
+    ctx.fillRect(dt2.x + 15, 113, 56 * pct, 5);
   }
-  // Tracker misi harian di bawah panel inventory.
+  // Tracker misi harian di bawah panel inventory: tujuan + cara + progres (v7d diperjelas).
   if (state.quest) {
     const q = state.quest;
-    const qx = VIEW.width - 312, qy = 170;
+    const qx = VIEW.width - 262, qy = 140;
     ctx.fillStyle = q.done ? 'rgba(46,125,50,0.92)' : PALETTE.panel;
-    roundRect(ctx, qx, qy, 300, 50, 10); ctx.fill();
-    ctx.strokeStyle = q.done ? '#a5d6a7' : PALETTE.panelBorder; ctx.lineWidth = 1.6;
-    roundRect(ctx, qx, qy, 300, 50, 10); ctx.stroke();
-    ctx.font = `bold 12px ${FONT}`; ctx.fillStyle = '#ffd54f';
-    ctx.fillText('🎯 MISI HARIAN  (+1 ⭐)', qx + 14, qy + 19);
-    ctx.font = `13px ${FONT}`; ctx.fillStyle = '#ffffff';
+    roundRect(ctx, qx, qy, 252, 54, 9); ctx.fill();
+    ctx.strokeStyle = q.done ? '#a5d6a7' : PALETTE.panelBorder; ctx.lineWidth = 1.5;
+    roundRect(ctx, qx, qy, 252, 54, 9); ctx.stroke();
+    ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#ffd54f'; ctx.textAlign = 'left';
+    ctx.fillText('🎯 MISI HARIAN  (+1 ⭐)', qx + 12, qy + 15);
+    // Progres di kanan judul: angka untuk misi hitung, status aman/kena untuk tanpa-hit.
+    ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right';
+    const progTxt = q.done ? 'SELESAI ✓'
+      : q.def.stat === 'nodamage' ? (state.damageTonight ? '✗ kena hit' : '✓ aman')
+      : `${Math.min(q.progress, q.def.target)}/${q.def.target}`;
+    ctx.fillText(progTxt, qx + 240, qy + 15);
+    ctx.textAlign = 'left';
+    ctx.font = `12px ${FONT}`; ctx.fillStyle = '#ffffff';
     const qname = q.def.name.replace('{n}', q.def.target);
-    ctx.fillText(q.done ? `✅ ${qname} — Selesai!` : `${qname}  ${Math.min(q.progress, q.def.target)}/${q.def.target}`, qx + 14, qy + 39);
+    ctx.fillText(q.done ? `✅ ${qname} — Selesai!` : qname, qx + 12, qy + 31);
+    ctx.font = `10.5px ${FONT}`; ctx.fillStyle = PALETTE.muted;
+    ctx.fillText(`Cara: ${q.def.how || ''}`, qx + 12, qy + 46);
   }
-  // Bawah: kontrol.
+  // Bawah: kontrol (strip dipadatkan v7d, semua tombol tetap tercantum).
   ctx.fillStyle = 'rgba(20,26,34,0.75)';
-  roundRect(ctx, 12, VIEW.height - 44, VIEW.width - 24, 32, 8); ctx.fill();
-  ctx.font = `13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = PALETTE.text;
+  roundRect(ctx, 10, VIEW.height - 30, VIEW.width - 20, 22, 7); ctx.fill();
+  ctx.font = `11px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = PALETTE.text;
   // Bar kontrol bawah: teks keyboard di desktop, teks tombol sentuh di HP.
   ctx.fillText(isTouchDevice
-    ? 'Joystick Gerak  •  AMBIL Gather  •  SERANG Serang  •  HINDAR Dodge  •  BERI/DAGING Makan  •  PERBAN Sembuh  •  CRAFT  •  WORKSHOP  •  JEDA'
-    : 'WASD Gerak  •  E Gather  •  SPACE Serang  •  SHIFT Hindar  •  Q Beri  •  R Daging/Masak  •  F Perban  •  B Craft  •  T Workshop  •  P Jeda  •  M Suara', VIEW.width / 2, VIEW.height - 23);
+    ? 'Joystick Gerak • AMBIL Gather • SERANG • HINDAR • BERI/DAGING Makan • PERBAN • CRAFT • WORKSHOP • JEDA'
+    : 'WASD Gerak • E Gather • SPACE Serang • SHIFT Hindar • Q Beri • R Daging/Masak • F Perban • B Craft • T Workshop • P Jeda • M Suara', VIEW.width / 2, VIEW.height - 15);
   // Prompt gather (di atas hotbar).
   if (state.prompt) {
-    ctx.font = `bold 16px ${FONT}`;
+    ctx.font = `bold 15px ${FONT}`;
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4;
-    ctx.strokeText(state.prompt, VIEW.width / 2, VIEW.height - 108);
-    ctx.fillText(state.prompt, VIEW.width / 2, VIEW.height - 108);
+    ctx.strokeText(state.prompt, VIEW.width / 2, VIEW.height - 82);
+    ctx.fillText(state.prompt, VIEW.width / 2, VIEW.height - 82);
   }
   // Pesan tengah (hari baru / malam tiba): fade-in cepat, tahan, fade-out di akhir.
   if (state.bannerT > 0) {
@@ -914,42 +928,42 @@ export function drawHUD(ctx, state) {
   // Pill biome aktif (v7): tengah atas, di antara dua panel HUD.
   const bd = biomeDef(state.biome || biomeAt(p.x, p.y));
   ctx.fillStyle = 'rgba(20,26,34,0.85)';
-  roundRect(ctx, VIEW.width / 2 - 78, 12, 156, 30, 15); ctx.fill();
-  ctx.strokeStyle = '#a5d6a7'; ctx.lineWidth = 1.6;
-  roundRect(ctx, VIEW.width / 2 - 78, 12, 156, 30, 15); ctx.stroke();
-  ctx.font = `bold 14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#e8f5e9';
-  ctx.fillText(`${bd.icon} ${bd.name.toUpperCase()}`, VIEW.width / 2, 32);
+  roundRect(ctx, VIEW.width / 2 - 66, 10, 132, 24, 12); ctx.fill();
+  ctx.strokeStyle = '#a5d6a7'; ctx.lineWidth = 1.5;
+  roundRect(ctx, VIEW.width / 2 - 66, 10, 132, 24, 12); ctx.stroke();
+  ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#e8f5e9';
+  ctx.fillText(`${bd.icon} ${bd.name.toUpperCase()}`, VIEW.width / 2, 26);
   // Chip status effect aktif (v7): ikon + sisa detik, bertumpuk di bawah slot relic.
   if (p.effects) {
-    let chipY = 224;
+    let chipY = 180;
     for (const id of Object.keys(STATUS_EFFECTS)) {
       if (p.effects[id] <= 0) continue;
       const def = STATUS_EFFECTS[id];
       ctx.fillStyle = 'rgba(20,26,34,0.9)';
-      roundRect(ctx, 12, chipY, 118, 26, 7); ctx.fill();
-      ctx.strokeStyle = def.color; ctx.lineWidth = 1.6;
-      roundRect(ctx, 12, chipY, 118, 26, 7); ctx.stroke();
-      ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
-      ctx.fillText(`${def.icon} ${def.name} ${Math.ceil(p.effects[id])}s`, 20, chipY + 17);
-      chipY += 30;
+      roundRect(ctx, 10, chipY, 104, 22, 6); ctx.fill();
+      ctx.strokeStyle = def.color; ctx.lineWidth = 1.5;
+      roundRect(ctx, 10, chipY, 104, 22, 6); ctx.stroke();
+      ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${def.icon} ${def.name} ${Math.ceil(p.effects[id])}s`, 17, chipY + 15);
+      chipY += 26;
     }
   }
   // Health bar Boss Beruang Raja (v7): besar di atas tengah layar + nama + fase.
   const boss = state.wolves.find((w) => w.kind === 'boss' && !w.dead);
   if (boss) {
-    const bw = 330, bx = VIEW.width / 2 - bw / 2, by = 50;
+    const bw = 300, bx = VIEW.width / 2 - bw / 2, by = 44;
     ctx.fillStyle = 'rgba(20,10,10,0.88)';
-    roundRect(ctx, bx - 8, by - 6, bw + 16, 52, 10); ctx.fill();
+    roundRect(ctx, bx - 8, by - 6, bw + 16, 46, 10); ctx.fill();
     ctx.strokeStyle = boss.phase === 2 ? '#ff7043' : '#ffd54f'; ctx.lineWidth = 2;
-    roundRect(ctx, bx - 8, by - 6, bw + 16, 52, 10); ctx.stroke();
-    ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd54f';
-    ctx.fillText(`👑 BERUANG RAJA${boss.phase === 2 ? ' — FASE 2 🔥' : ''}`, VIEW.width / 2, by + 13);
+    roundRect(ctx, bx - 8, by - 6, bw + 16, 46, 10); ctx.stroke();
+    ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd54f';
+    ctx.fillText(`👑 BERUANG RAJA${boss.phase === 2 ? ' — FASE 2 🔥' : ''}`, VIEW.width / 2, by + 11);
     const pct = Math.max(0, boss.hp / boss.maxHp);
-    ctx.fillStyle = '#37474f'; ctx.fillRect(bx, by + 20, bw, 14);
-    ctx.fillStyle = boss.phase === 2 ? '#ff7043' : '#ef5350'; ctx.fillRect(bx, by + 20, bw * pct, 14);
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(bx, by + 20, bw * pct, 5);
-    ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${Math.ceil(boss.hp)} / ${boss.maxHp}`, VIEW.width / 2, by + 31);
+    ctx.fillStyle = '#37474f'; ctx.fillRect(bx, by + 17, bw, 12);
+    ctx.fillStyle = boss.phase === 2 ? '#ff7043' : '#ef5350'; ctx.fillRect(bx, by + 17, bw * pct, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(bx, by + 17, bw * pct, 4);
+    ctx.font = `bold 10px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${Math.ceil(boss.hp)} / ${boss.maxHp}`, VIEW.width / 2, by + 27);
   }
   drawHotbar(ctx, state);
   drawMinimap(ctx, state);
@@ -957,7 +971,7 @@ export function drawHUD(ctx, state) {
 
 // Hotbar item (v7): slot konsumsi + alat di bawah tengah layar, bisa diklik/disentuh.
 // Klik slot = aksi tombol keyboard yang sama (Q/R/F). Geometri diekspor untuk main.js.
-export const HOTBAR = { y: VIEW.height - 96, w: 54, h: 42, gap: 6, count: 6 };
+export const HOTBAR = { y: VIEW.height - 74, w: 46, h: 36, gap: 5, count: 6 };
 HOTBAR.x0 = Math.round((VIEW.width - (HOTBAR.count * HOTBAR.w + (HOTBAR.count - 1) * HOTBAR.gap)) / 2);
 const HOTBAR_SLOTS = [
   { id: 'berry', icon: '🫐', label: 'Q' },
@@ -986,30 +1000,30 @@ function drawHotbar(ctx, state) {
     const toolId = slot.id === 'axe' ? 'axe' : weaponId;
     const owned = isTool ? p.tools[toolId] : counts[slot.id] > 0;
     ctx.fillStyle = owned ? 'rgba(38,50,56,0.92)' : 'rgba(20,26,34,0.65)';
-    roundRect(ctx, x, HOTBAR.y, HOTBAR.w, HOTBAR.h, 8); ctx.fill();
-    ctx.strokeStyle = owned ? '#ffd54f' : '#455a64'; ctx.lineWidth = 1.6;
-    roundRect(ctx, x, HOTBAR.y, HOTBAR.w, HOTBAR.h, 8); ctx.stroke();
+    roundRect(ctx, x, HOTBAR.y, HOTBAR.w, HOTBAR.h, 7); ctx.fill();
+    ctx.strokeStyle = owned ? '#ffd54f' : '#455a64'; ctx.lineWidth = 1.5;
+    roundRect(ctx, x, HOTBAR.y, HOTBAR.w, HOTBAR.h, 7); ctx.stroke();
     ctx.textAlign = 'center';
-    ctx.font = `18px ${FONT}`; ctx.fillStyle = '#ffffff';
-    ctx.fillText(slot.icon, x + HOTBAR.w / 2, HOTBAR.y + 21);
-    ctx.font = `bold 11px ${FONT}`;
+    ctx.font = `15px ${FONT}`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(slot.icon, x + HOTBAR.w / 2, HOTBAR.y + 17);
+    ctx.font = `bold 10px ${FONT}`;
     if (isTool) {
       const max = TOOL_DURABILITY[toolId] || 1;
       const pct = owned ? Math.max(0, (p.durability[toolId] || 0) / max) : 0;
-      ctx.fillStyle = '#37474f'; ctx.fillRect(x + 8, HOTBAR.y + 30, HOTBAR.w - 16, 5);
+      ctx.fillStyle = '#37474f'; ctx.fillRect(x + 6, HOTBAR.y + 25, HOTBAR.w - 12, 4);
       ctx.fillStyle = !owned ? '#455a64' : pct < 0.25 ? '#ef5350' : pct < 0.5 ? '#ffb300' : '#66bb6a';
-      ctx.fillRect(x + 8, HOTBAR.y + 30, (HOTBAR.w - 16) * pct, 5);
+      ctx.fillRect(x + 6, HOTBAR.y + 25, (HOTBAR.w - 12) * pct, 4);
     } else {
       ctx.fillStyle = owned ? '#ffffff' : '#607d8b';
-      ctx.fillText(`${counts[slot.id]} ${slot.label}`, x + HOTBAR.w / 2, HOTBAR.y + 36);
+      ctx.fillText(`${counts[slot.id]} ${slot.label}`, x + HOTBAR.w / 2, HOTBAR.y + 30);
     }
   });
 }
 
 // Minimap pojok kiri bawah: pulau, sumber daya, api unggun, serigala, pemain.
-const MINI = { x: 12, w: 168, h: 122 };
+const MINI = { x: 10, w: 136, h: 98 };
 function drawMinimap(ctx, state) {
-  const mx = MINI.x, my = VIEW.height - 44 - 10 - MINI.h;
+  const mx = MINI.x, my = VIEW.height - 30 - 6 - MINI.h;
   const sx = (wx) => mx + (wx / WORLD.width) * MINI.w;
   const sy = (wy) => my + (wy / WORLD.height) * MINI.h;
   ctx.fillStyle = 'rgba(13,40,60,0.82)';
@@ -1059,17 +1073,17 @@ function drawMinimap(ctx, state) {
   }
   // Pemain: titik kuning berbingkai putih.
   const p = state.player;
-  circle(ctx, sx(p.x), sy(p.y), 4.4, '#ffffff');
-  circle(ctx, sx(p.x), sy(p.y), 3.2, PALETTE.player);
-  ctx.font = `bold 10px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
-  ctx.fillText('🗺 PETA', mx + 7, my + 14);
+  circle(ctx, sx(p.x), sy(p.y), 3.8, '#ffffff');
+  circle(ctx, sx(p.x), sy(p.y), 2.8, PALETTE.player);
+  ctx.font = `bold 9px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
+  ctx.fillText('🗺 PETA', mx + 6, my + 12);
 }
 
 function bar(ctx, x, y, w, h, pct, color, label) {
   ctx.fillStyle = '#37474f'; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, pct)), h);
-  ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
-  ctx.fillText(label, x + 6, y + 13);
+  ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, x + 5, y + h - 2);
 }
 
 export function roundRect(ctx, x, y, w, h, r) {

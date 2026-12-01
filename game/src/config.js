@@ -136,13 +136,14 @@ export const RELICS = [
 export const RELIC_SLOTS = 3;
 
 // 6 misi harian — satu misi baru tiap pagi, hadiah +1 Bintang.
+// `name` = tujuan konkret, `how` = cara/tombolnya (ditampilkan di panel misi HUD).
 export const QUESTS = [
-  { id: 'wood', name: 'Kumpulkan {n} Kayu', target: 10, stat: 'woodGathered' },
-  { id: 'kills', name: 'Kalahkan {n} Musuh', target: 3, stat: 'wolvesKilled' },
-  { id: 'craft', name: 'Craft/Bangun {n} Item', target: 2, stat: 'crafted' },
-  { id: 'fence', name: 'Bangun {n} Pagar', target: 3, stat: 'fencesBuilt' },
-  { id: 'berry', name: 'Makan {n} Beri', target: 3, stat: 'berriesEaten' },
-  { id: 'nodamage', name: 'Lewati malam tanpa kena damage', target: 1, stat: 'nodamage' },
+  { id: 'wood', name: 'Kumpulkan {n} Kayu', how: 'Tahan E di dekat pohon untuk menebang', target: 10, stat: 'woodGathered' },
+  { id: 'kills', name: 'Kalahkan {n} Musuh', how: 'Serang dengan SPACE saat musuh dekat', target: 3, stat: 'wolvesKilled' },
+  { id: 'craft', name: 'Buat {n} Item', how: 'Tekan B, pilih resep, klik/tekan angkanya', target: 2, stat: 'crafted' },
+  { id: 'fence', name: 'Bangun {n} Pagar', how: 'Tekan B lalu pilih Pagar Kayu (2 Kayu)', target: 3, stat: 'fencesBuilt' },
+  { id: 'berry', name: 'Makan {n} Beri', how: 'Petik beri (E), lalu tekan Q untuk makan', target: 3, stat: 'berriesEaten' },
+  { id: 'nodamage', name: 'Lewati malam tanpa kena hit', how: 'Jaga api menyala & hindari musuh (SHIFT)', target: 1, stat: 'nodamage' },
 ];
 
 export const BASE_CAPACITY = 40; // kapasitas tas (total item), +10 per Peti
