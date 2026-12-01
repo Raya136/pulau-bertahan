@@ -120,13 +120,10 @@ export function drawTitle(ctx, state, best) {
   ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 489);
   ctx.font = `14px ${FONT}`;
   ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 534);
-  // Petunjuk kontrol: HP/tablet dapat petunjuk sentuh, desktop dapat strip kontrol lengkap.
-  ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#ffe082';
+  // Petunjuk sentuh hanya di HP/tablet; strip kontrol desktop di layar judul dihapus (v7f, permintaan ray).
   if (isTouchDevice) {
+    ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#ffe082';
     ctx.fillText('📱 Di HP: joystick + tombol sentuh muncul otomatis saat bermain', VIEW.width / 2, 562);
-  } else {
-    ctx.fillText('🎮 WASD Gerak  •  E Gather  •  SPACE Serang  •  SHIFT Hindar  •  B Craft  •  T Workshop', VIEW.width / 2, 560);
-    ctx.fillText('Q/R/F Makan & Sembuh  •  M Suara  •  P Jeda', VIEW.width / 2, 582);
   }
 }
 
