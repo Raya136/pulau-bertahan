@@ -15,7 +15,8 @@ export const DIFFICULTIES = [
   { id: 'berat', name: 'Berat', hungerRate: 1.2, wolfBonus: 2, wolfDamage: 1.35, desc: 'Lapar cepat, serigala ganas' },
 ];
 
-// 12 craft/build — angka di judul entri harus sama dengan daftar ini.
+// 14 craft/build — angka di judul entri harus sama dengan daftar ini.
+// Dua resep terakhir terkunci: dibuka permanen pakai Bintang (unlockStars, Fase 5).
 export const CRAFTS = [
   { id: 'campfire', name: 'Api Unggun', cost: { wood: 3, stone: 2 }, kind: 'build', desc: 'Sembuh di dekatnya, usir serigala' },
   { id: 'fence', name: 'Pagar Kayu', cost: { wood: 2 }, kind: 'build', desc: 'Blokir jalan serigala' },
@@ -29,9 +30,11 @@ export const CRAFTS = [
   { id: 'panci', name: 'Panci Masak', cost: { stone: 3, wood: 1 }, kind: 'tool', desc: 'Masak daging di api (R di dekat api)' },
   { id: 'chest', name: 'Peti Penyimpanan', cost: { wood: 4 }, kind: 'build', desc: 'Kapasitas tas +10 per peti' },
   { id: 'menara', name: 'Menara Api', cost: { wood: 4, stone: 2 }, kind: 'build', desc: 'Cahaya besar, musuh menjauh' },
+  { id: 'armor', name: 'Zirah Kayu', cost: { wood: 4, stone: 2 }, kind: 'tool', desc: 'Damage diterima -20%', unlockStars: 3 },
+  { id: 'spearIron', name: 'Tombak Besi', cost: { wood: 2, stone: 4 }, kind: 'tool', desc: 'Damage +20 (butuh Tombak Batu)', req: 'spearStone', unlockStars: 5 },
 ];
 
-// 10 feats — tampil di layar game over / victory.
+// 12 feats — tampil di layar game over / victory.
 export const FEATS = [
   { id: 'firstFire', name: 'Api Pertama', desc: 'Bangun api unggun pertama' },
   { id: 'lumber', name: 'Penebang', desc: 'Kumpulkan 20 kayu' },
@@ -43,6 +46,8 @@ export const FEATS = [
   { id: 'sevenNights', name: 'Tahan 7 Malam', desc: 'Menangkan permainan' },
   { id: 'bearKiller', name: 'Pemburu Beruang', desc: 'Kalahkan 1 Beruang' },
   { id: 'relicCollector', name: 'Kolektor Relic', desc: 'Kumpulkan 3 relic' },
+  { id: 'fiveNights', name: 'Tahan 5 Malam', desc: 'Bertahan 5 malam' },
+  { id: 'trader', name: 'Teman Pedagang', desc: 'Berdagang dengan pedagang keliling' },
 ];
 
 // 5 jenis musuh: 3 serigala + Kelelawar (terbang, malam 2+) + Beruang (tank, malam 4+).
@@ -54,7 +59,7 @@ export const ENEMY_KINDS = {
   bear: { name: 'Beruang', hp: 260, speed: 62, damage: 22, radius: 30, scale: 2 },
 };
 
-// 6 upgrade permanen Workshop — dibeli pakai Bintang, berlaku di semua run berikutnya.
+// 9 upgrade permanen Workshop — dibeli pakai Bintang, berlaku di semua run berikutnya.
 export const UPGRADES = [
   { id: 'health', name: 'Jantung Kuat', icon: '❤', desc: 'Max Health +10', max: 3, costs: [1, 2, 3] },
   { id: 'speed', name: 'Kaki Ringan', icon: '👟', desc: 'Kecepatan gerak +5%', max: 3, costs: [1, 2, 3] },
@@ -62,6 +67,9 @@ export const UPGRADES = [
   { id: 'hunger', name: 'Perut Hemat', icon: '🍖', desc: 'Lapar -10%', max: 3, costs: [1, 2, 3] },
   { id: 'startwood', name: 'Bekal Kayu', icon: '🪵', desc: 'Mulai dengan +5 Kayu', max: 2, costs: [1, 2] },
   { id: 'fire', name: 'Api Besar', icon: '🔥', desc: 'Radius api unggun +15%', max: 2, costs: [2, 3] },
+  { id: 'armor', name: 'Kulit Tebal', icon: '🛡', desc: 'Damage diterima -10%', max: 2, costs: [2, 3] },
+  { id: 'dodge', name: 'Langkah Bayangan', icon: '💨', desc: 'Cooldown dodge -20%', max: 2, costs: [1, 2] },
+  { id: 'fuel', name: 'Api Hemat', icon: '🕯', desc: 'Bahan bakar api -25%', max: 2, costs: [1, 2] },
 ];
 
 // 6 relic — jatuh dari Alpha yang kalah, maks 3 slot per run.
@@ -87,6 +95,69 @@ export const QUESTS = [
 
 export const BASE_CAPACITY = 40; // kapasitas tas (total item), +10 per Peti
 export const META_KEY = 'pulau-bertahan.meta';
+export const AUDIO_KEY = 'pulau-bertahan.audio'; // preferensi mute/volume (Fase 1)
+
+// --- Tuning game feel (Fase 1) ---
+export const HIT_STOP_SECONDS = 0.05; // jeda singkat saat serangan mengenai musuh
+export const SHAKE_PLAYER_HURT = 6; // guncangan layar saat pemain kena hit
+export const SHAKE_BIG_DEATH = 11; // guncangan saat Alpha/Beruang kalah
+export const PLAYER_KNOCKBACK = 15; // dorongan pemain saat digigit (px)
+export const PLAYER_KNOCKBACK_BEAR = 24; // dorongan dari Beruang lebih kuat
+
+// --- Tuning tensi survival (Fase 2) ---
+export const FIRE_FUEL_MAX = 100; // kapasitas bahan bakar api
+export const CAMPFIRE_FUEL_DRAIN = 100 / 150; // fuel/detik: tangki penuh ~150 dtk
+export const MENARA_FUEL_DRAIN = 100 / 180; // menara lebih hemat: ~180 dtk
+export const FUEL_PER_WOOD = 30; // 1 kayu menambah fuel sebanyak ini
+export const FIRE_LOW_FUEL = 30; // di bawah ini cahaya menyusut & indikator memerah
+// Durability alat: jumlah pemakaian sebelum rusak (bisa craft ulang).
+export const TOOL_DURABILITY = { axe: 40, spearWood: 30, spearStone: 50, spearIron: 60 };
+// Waktu tumbuh kembali sumber daya per jenis (detik).
+export const RESPAWN_TIMES = { tree: 60, stone: 50, berry: 35 };
+
+// --- Tuning combat adil (Fase 3) ---
+export const BEAR_WINDUP = 0.7; // jeda ancang-ancang Beruang sebelum menyerang (detik)
+export const WOLF_WINDUP = 0.3; // tanda singkat serigala sebelum menerjang
+export const BAT_WINDUP = 0.25; // tanda singkat kelelawar sebelum menerjang
+export const LUNGE_TIME = 0.22; // durasi terjang (detik)
+export const LUNGE_SPEED_MUL = 2.6; // kecepatan terjang relatif kecepatan dasar
+export const DODGE_TIME = 0.22; // durasi roll menghindar
+export const DODGE_IFRAMES = 0.28; // kebal sesaat saat menghindar
+export const DODGE_COOLDOWN = 1.2; // jeda antar dodge
+export const DODGE_SPEED_MUL = 2.6; // kecepatan dodge relatif kecepatan gerak
+export const STRUCTURE_HP = { fence: 60, wall: 150 }; // HP bangunan yang bisa diserang musuh
+export const BUILDING_ATTACKER_CHANCE = 0.35; // peluang serigala biasa mengincar bangunan
+export const BEAR_FIRST_HP = 180; // Beruang pertama (malam 4) lebih lemah
+export const BEAR_FIRST_DAMAGE = 16;
+export const BEAR_SPAWN_DELAY = 10; // Beruang muncul 10 dtk setelah malam mulai
+export const BEAR_WARN_BEFORE = 5; // peringatan "Beruang datang!" 5 dtk sebelumnya
+
+// --- Tuning inti gameplay (dikonsolidasi Fase 4: balancing cukup ubah di sini) ---
+export const PLAYER_BASE_DAMAGE = 8; // damage tangan kosong
+export const SPEAR_WOOD_DAMAGE = 14;
+export const SPEAR_STONE_DAMAGE = 20;
+export const SPEAR_IRON_DAMAGE = 28; // Tombak Besi (Fase 5)
+export const ARMOR_CRAFT_MUL = 0.8; // Zirah Kayu: damage diterima x0.8 (Fase 5)
+export const ATTACK_COOLDOWN = 0.42; // jeda antar serangan pemain
+export const ATTACK_REACH_FIST = 48;
+export const ATTACK_REACH_SPEAR = 62;
+export const GATHER_SECONDS = 0.85; // waktu gather per hit (sebelum bonus kapak/relic)
+export const TRAP_DAMAGE = 25;
+export const CAMPFIRE_HEAL_RATE = 2.2; // HP/detik di dekat api menyala
+export const STARVATION_DAMAGE = 2.4; // HP/detik saat hunger 0
+export const HURT_COOLDOWN = 0.6; // kebal singkat pemain setelah kena hit
+export const BITE_COOLDOWN = 0.9; // jeda gigitan musuh
+export const BEAR_BITE_COOLDOWN = 1.4; // jeda serangan Beruang setelah strike
+
+// --- Tuning cuaca & event harian (Fase 5) ---
+export const RAIN_CHANCE = 0.25; // peluang hujan tiap pergantian fase
+export const FOG_CHANCE = 0.2; // peluang kabut tiap malam
+export const RAIN_FUEL_MUL = 1.8; // hujan membuat api boros fuel
+export const FOG_LIGHT_MUL = 0.6; // kabut memangkas radius cahaya
+export const SUPPLY_DROP_CHANCE = 0.35; // peluang supply drop tiap pagi
+export const TRADER_CHANCE = 0.3; // peluang pedagang keliling tiap pagi
+export const TRADE_COST_WOOD = 5; // dagang: 5 kayu -> 2 beri
+export const TRADE_GAIN_BERRY = 2;
 
 export const PALETTE = {
   water: '#1d6f8f', waterDeep: '#14536e', waterFoam: 'rgba(220,245,255,0.75)', sand: '#e8d5a3', grass: '#7ec850', grassDark: '#5aa63a',
