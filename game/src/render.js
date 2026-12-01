@@ -933,6 +933,28 @@ export function drawHUD(ctx, state) {
   roundRect(ctx, VIEW.width / 2 - 66, 10, 132, 24, 12); ctx.stroke();
   ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#e8f5e9';
   ctx.fillText(`${bd.icon} ${bd.name.toUpperCase()}`, VIEW.width / 2, 26);
+  // Petunjuk langkah pertama (v7e, tutorial dalam game): hanya run segar hari 1,
+  // maju mengikuti state asli (kayu terkumpul → api unggun → makan beri → pagar),
+  // lalu hilang sendiri setelah semua langkah selesai.
+  if (state.dayNumber === 1 && state.nightsSurvived === 0) {
+    const hasFire = state.structures.some((s) => s.kind === 'campfire');
+    const hasFence = state.structures.some((s) => s.kind === 'fence' || s.kind === 'wall');
+    let hint = null;
+    if (p.stats.woodGathered < 3) hint = `📖 Langkah 1/4: Tahan E di dekat pohon untuk ambil Kayu (${p.stats.woodGathered}/3)`;
+    else if (!hasFire) hint = '📖 Langkah 2/4: Tekan B, buat Api Unggun (3 Kayu + 2 Batu)';
+    else if (p.stats.berriesEaten < 1) hint = '📖 Langkah 3/4: Ambil Beri dari semak, lalu tekan Q untuk makan';
+    else if (!hasFence) hint = '📖 Langkah 4/4: Bangun Pagar Kayu sebelum malam (tekan B)';
+    if (hint) {
+      ctx.font = `bold 12.5px ${FONT}`;
+      const hw = ctx.measureText(hint).width + 28;
+      ctx.fillStyle = 'rgba(13,33,55,0.88)';
+      roundRect(ctx, VIEW.width / 2 - hw / 2, 40, hw, 24, 12); ctx.fill();
+      ctx.strokeStyle = '#81d4fa'; ctx.lineWidth = 1.5;
+      roundRect(ctx, VIEW.width / 2 - hw / 2, 40, hw, 24, 12); ctx.stroke();
+      ctx.fillStyle = '#e1f5fe'; ctx.textAlign = 'center';
+      ctx.fillText(hint, VIEW.width / 2, 56);
+    }
+  }
   // Chip status effect aktif (v7): ikon + sisa detik, bertumpuk di bawah slot relic.
   if (p.effects) {
     let chipY = 180;

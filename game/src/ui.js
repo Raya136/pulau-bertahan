@@ -65,6 +65,13 @@ export function drawTitle(ctx, state, best) {
   ctx.fillText('Survive 7 nights — gather, craft & build by day, fight 8 enemy kinds by night', VIEW.width / 2, 122);
   ctx.font = `14px ${FONT}`; ctx.fillStyle = '#e8f6ff';
   ctx.fillText('16 crafts  •  14 feats  •  8 relics  •  10 upgrades  •  3 biomes  •  Boss night 7  •  Endless', VIEW.width / 2, 146);
+  // Tombol Tutorial pojok kiri atas (v7e): panduan langkah sebelum bermain.
+  ctx.fillStyle = 'rgba(20,26,34,0.92)';
+  roundRect(ctx, 14, 14, 190, 46, 10); ctx.fill();
+  ctx.strokeStyle = '#81d4fa'; ctx.lineWidth = 2;
+  roundRect(ctx, 14, 14, 190, 46, 10); ctx.stroke();
+  ctx.fillStyle = '#b3e5fc'; ctx.font = `bold 16px ${FONT}`;
+  ctx.fillText('📖 TUTORIAL (H)', 109, 43);
   // Tombol Workshop pojok kanan atas + saldo Bintang.
   ctx.fillStyle = 'rgba(20,26,34,0.92)';
   roundRect(ctx, VIEW.width - 216, 14, 202, 46, 10); ctx.fill();
@@ -125,6 +132,7 @@ export function drawTitle(ctx, state, best) {
 
 export function titleClick(state, mx, my) {
   // Mengembalikan 'start' bila tombol mulai diklik; memilih kesulitan bila kartu diklik.
+  if (mx >= 14 && mx <= 204 && my >= 14 && my <= 60) return 'tutorial';
   if (mx >= VIEW.width - 216 && mx <= VIEW.width - 14 && my >= 14 && my <= 60) return 'workshop';
   for (let i = 0; i < DIFFICULTIES.length; i++) {
     const x = VIEW.width / 2 - 315 + i * 215, y = 376, w = 200, h = 60;
@@ -132,6 +140,45 @@ export function titleClick(state, mx, my) {
   }
   if (mx >= VIEW.width / 2 - 150 && mx <= VIEW.width / 2 + 150 && my >= 452 && my <= 508) return 'start';
   return null;
+}
+
+// --- Panel Tutorial (v7e): 8 langkah inti sebelum bermain, Bahasa Indonesia ---
+const TUTORIAL_STEPS = [
+  'Gerak pakai WASD. Tahan E di dekat pohon/batu/semak untuk gather Kayu, Batu & Beri.',
+  'Tekan B untuk craft — buat Api Unggun dulu (3 Kayu + 2 Batu).',
+  'Isi kayu ke api unggun (tekan E di dekat api) supaya tidak padam di malam hari.',
+  'Makan Beri (Q) atau Daging (R) agar tidak lapar; Perban (F) untuk sembuh.',
+  'Malam hari musuh datang: SPACE untuk serang, SHIFT untuk hindar (dodge).',
+  'Jelajahi 3 biome: Gunung ⛰ punya Besi, Rawa banyak Beri, Hutan seimbang.',
+  'Tekan T untuk Workshop: upgrade permanen pakai Bintang ⭐ (dari misi & malam).',
+  'Bertahan 7 malam untuk menang — malam ke-7 ada Boss BERUANG RAJA + badai!',
+];
+
+export function drawTutorialPanel(ctx) {
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  const px = VIEW.width / 2 - 340, py = 78, pw = 680, ph = 444;
+  ctx.fillStyle = PALETTE.panel;
+  roundRect(ctx, px, py, pw, ph, 14); ctx.fill();
+  ctx.strokeStyle = '#81d4fa'; ctx.lineWidth = 3;
+  roundRect(ctx, px, py, pw, ph, 14); ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.font = `bold 26px ${FONT}`; ctx.fillStyle = '#b3e5fc';
+  ctx.fillText('📖 TUTORIAL — Cara Bertahan', VIEW.width / 2, py + 40);
+  ctx.font = `13px ${FONT}`; ctx.fillStyle = '#b0bec5';
+  ctx.fillText('Ikuti 8 langkah ini. Di dalam game juga ada petunjuk langkah pertama di atas layar.', VIEW.width / 2, py + 62);
+  TUTORIAL_STEPS.forEach((s, i) => {
+    const y = py + 92 + i * 40;
+    // Nomor langkah dalam lingkaran.
+    ctx.fillStyle = '#ffb300';
+    ctx.beginPath(); ctx.arc(px + 36, y - 6, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#263238'; ctx.textAlign = 'center';
+    ctx.fillText(`${i + 1}`, px + 36, y - 1);
+    ctx.font = `14.5px ${FONT}`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
+    ctx.fillText(s, px + 62, y);
+  });
+  ctx.textAlign = 'center';
+  ctx.font = `14px ${FONT}`; ctx.fillStyle = '#b0bec5';
+  ctx.fillText('Klik di mana saja / tekan ESC atau H untuk tutup.', VIEW.width / 2, py + ph - 18);
 }
 
 // Geometri kartu craft: 2 kolom x 8 baris untuk 16 resep (tech tree Kayu/Batu/Besi).

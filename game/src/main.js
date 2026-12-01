@@ -35,7 +35,7 @@ import { createInput, isTouchDevice } from './input.js';
 import { createTouchUI } from './touch.js';
 import { applyMetaStats, bearCountForNight, bossNight, createPlayer, fireFuelFactor, fireLit, hasRelic, playerAttack, playerGatherRate, spawnBear, spawnBoss, spawnEnemiesForNight, spawnEnemy, stepEnemies, stepPlayer, wearTool } from './entities.js';
 import { HOTBAR, cameraFor, drawHUD, drawNightOverlay, drawWorld, hotbarClick } from './render.js';
-import { CRAFT_KEYS, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_VICTORY, canAfford, craftClick, debugClick, drawCraftPanel, drawDebugPanel, drawEndScreen, drawPaused, drawTitle, drawTraderPanel, drawWorkshopPanel, endClick, titleClick, traderClick, workshopClick } from './ui.js';
+import { CRAFT_KEYS, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_VICTORY, canAfford, craftClick, debugClick, drawCraftPanel, drawDebugPanel, drawEndScreen, drawPaused, drawTitle, drawTraderPanel, drawTutorialPanel, drawWorkshopPanel, endClick, titleClick, traderClick, workshopClick } from './ui.js';
 import { stageShot } from './shots.js';
 import { getVolume, isMuted, setAmbience, setVolume, sfx, stopAudio, toggleMute, unlockAudio, updateAudio } from './audio.js';
 import { spawnBurst, spawnEmber, stepParticles } from './fx.js';
@@ -82,7 +82,7 @@ function freshState(rng, meta) {
     dayNumber: 1, nightNumber: 0, nightsSurvived: 0,
     darkness: 0, storm: false, endless: false,
     difficulty: DIFFICULTIES[1],
-    craftOpen: false, workshopOpen: false, prompt: '', banner: '', bannerT: 0,
+    craftOpen: false, workshopOpen: false, tutorialOpen: false, prompt: '', banner: '', bannerT: 0,
     featsEarned: new Set(),
     quest: null, questBase: null, damageTonight: false, starsEarned: 0,
     time: 0,
@@ -725,6 +725,7 @@ function draw() {
   if (screen === SCREEN_TITLE) {
     drawTitle(ctx, state, best);
     if (state.workshopOpen) drawWorkshopPanel(ctx, state);
+    if (state.tutorialOpen) drawTutorialPanel(ctx);
     return;
   }
   if (screen === SCREEN_OVER) { drawEndScreen(ctx, state, best, false); return; }
@@ -797,17 +798,25 @@ if (shot) {
     let stepped = false; // apakah stepPlay berjalan frame ini (untuk endFrame di bawah)
     // Input per layar.
     if (screen === SCREEN_TITLE) {
-      if (state.workshopOpen) {
+      if (state.tutorialOpen) {
+        // Panel tutorial: klik / ESC / H menutup; input lain diabaikan selama terbuka.
+        if (input.wasPressed('escape') || input.wasPressed('h') || input.takeClick()) {
+          state.tutorialOpen = false;
+          input.pressed.delete('escape'); input.pressed.delete('h');
+        }
+      } else if (state.workshopOpen) {
         stepWorkshop(input);
       } else {
         for (let i = 0; i < DIFFICULTIES.length; i++) {
           if (input.wasPressed(String(i + 1))) state.difficulty = DIFFICULTIES[i];
         }
         if (input.wasPressed('t')) state.workshopOpen = true;
+        if (input.wasPressed('h')) { state.tutorialOpen = true; input.pressed.delete('h'); }
         if (input.takeClick()) {
           const r = titleClick(state, input.mouse.x, input.mouse.y);
           if (r === 'start') { startGame(); input.pressed.clear(); }
           if (r === 'workshop') state.workshopOpen = true;
+          if (r === 'tutorial') state.tutorialOpen = true;
         }
         if (input.wasPressed('enter')) { startGame(); input.pressed.clear(); }
       }
