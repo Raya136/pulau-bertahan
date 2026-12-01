@@ -73,14 +73,18 @@ export function drawTitle(ctx, state, best) {
   ctx.fillStyle = TITLE_COLORS.grass;
   ctx.beginPath(); ctx.ellipse(VIEW.width / 2, 330, 380, 185, 0, 0, Math.PI * 2); ctx.fill();
   ctx.textAlign = 'center';
+  // Komposisi vertikal (v7j, permintaan ray): blok judul dinaikkan (~118), lalu tombol
+  // mulai + kesulitan + rekor dipusatkan di bawahnya (~236–434) — seimbang di seluruh layar.
   ctx.font = `bold 54px ${FONT}`;
   ctx.strokeStyle = 'rgba(30,42,36,0.45)'; ctx.lineWidth = 5;
-  ctx.strokeText('PULAU BERTAHAN', VIEW.width / 2, 96);
+  ctx.strokeText('PULAU BERTAHAN', VIEW.width / 2, 118);
   ctx.fillStyle = TITLE_COLORS.title;
-  ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 96);
+  ctx.fillText('PULAU BERTAHAN', VIEW.width / 2, 118);
   // Subtitle tunggal (v7h, permintaan ray): blok judul disederhanakan, tanpa baris info fitur.
   ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = TITLE_COLORS.cream;
-  ctx.fillText('SURVIVE 7 NIGHT', VIEW.width / 2, 126);
+  ctx.strokeStyle = 'rgba(30,42,36,0.55)'; ctx.lineWidth = 3;
+  ctx.strokeText('SURVIVE 7 NIGHT', VIEW.width / 2, 150);
+  ctx.fillText('SURVIVE 7 NIGHT', VIEW.width / 2, 150);
   // Tombol Tutorial pojok kiri atas (v7e): panduan langkah sebelum bermain.
   ctx.fillStyle = TITLE_COLORS.panel;
   roundRect(ctx, 14, 14, 190, 46, 10); ctx.fill();
@@ -100,16 +104,16 @@ export function drawTitle(ctx, state, best) {
   // di atas pilihan kesulitan.
   // Tombol mulai (naik setelah blok judul disederhanakan, v7h).
   ctx.fillStyle = TITLE_COLORS.start;
-  roundRect(ctx, VIEW.width / 2 - 150, 156, 300, 56, 12); ctx.fill();
+  roundRect(ctx, VIEW.width / 2 - 150, 236, 300, 56, 12); ctx.fill();
   ctx.strokeStyle = TITLE_COLORS.cream; ctx.lineWidth = 3;
-  roundRect(ctx, VIEW.width / 2 - 150, 156, 300, 56, 12); ctx.stroke();
+  roundRect(ctx, VIEW.width / 2 - 150, 236, 300, 56, 12); ctx.stroke();
   ctx.fillStyle = TITLE_COLORS.cream; ctx.font = `bold 24px ${FONT}`;
-  ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 193);
+  ctx.fillText('▶  MULAI BERTAHAN', VIEW.width / 2, 273);
   // Pilihan kesulitan.
   ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = TITLE_COLORS.cream;
-  ctx.fillText('TINGKAT KESULITAN', VIEW.width / 2, 254);
+  ctx.fillText('TINGKAT KESULITAN', VIEW.width / 2, 328);
   DIFFICULTIES.forEach((d, i) => {
-    const x = VIEW.width / 2 - 315 + i * 215, y = 268, w = 200, h = 60;
+    const x = VIEW.width / 2 - 315 + i * 215, y = 342, w = 200, h = 60;
     const sel = state.difficulty.id === d.id;
     ctx.fillStyle = sel ? TITLE_COLORS.btnSel : TITLE_COLORS.btnIdle;
     roundRect(ctx, x, y, w, h, 10); ctx.fill();
@@ -123,12 +127,12 @@ export function drawTitle(ctx, state, best) {
   });
   ctx.font = `14px ${FONT}`; ctx.fillStyle = TITLE_COLORS.cream;
   ctx.strokeStyle = 'rgba(30,42,36,0.55)'; ctx.lineWidth = 3;
-  ctx.strokeText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 360);
-  ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 360);
+  ctx.strokeText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 434);
+  ctx.fillText(`Rekor terbaik: ${best} malam  •  Tekan ENTER untuk mulai`, VIEW.width / 2, 434);
   // Petunjuk sentuh hanya di HP/tablet; strip kontrol desktop di layar judul dihapus (v7f, permintaan ray).
   if (isTouchDevice) {
     ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = TITLE_COLORS.accentSoft;
-    ctx.fillText('📱 Di HP: joystick + tombol sentuh muncul otomatis saat bermain', VIEW.width / 2, 388);
+    ctx.fillText('📱 Di HP: joystick + tombol sentuh muncul otomatis saat bermain', VIEW.width / 2, 462);
   }
 }
 
@@ -137,10 +141,10 @@ export function titleClick(state, mx, my) {
   if (mx >= 14 && mx <= 204 && my >= 14 && my <= 60) return 'tutorial';
   if (mx >= VIEW.width - 216 && mx <= VIEW.width - 14 && my >= 14 && my <= 60) return 'workshop';
   for (let i = 0; i < DIFFICULTIES.length; i++) {
-    const x = VIEW.width / 2 - 315 + i * 215, y = 268, w = 200, h = 60;
+    const x = VIEW.width / 2 - 315 + i * 215, y = 342, w = 200, h = 60;
     if (mx >= x && mx <= x + w && my >= y && my <= y + h) { state.difficulty = DIFFICULTIES[i]; return 'difficulty'; }
   }
-  if (mx >= VIEW.width / 2 - 150 && mx <= VIEW.width / 2 + 150 && my >= 156 && my <= 212) return 'start';
+  if (mx >= VIEW.width / 2 - 150 && mx <= VIEW.width / 2 + 150 && my >= 236 && my <= 292) return 'start';
   return null;
 }
 
