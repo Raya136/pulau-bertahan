@@ -1,3 +1,18 @@
+// Pulau Bertahan — entrypoint for this make.fun survival-game entry.
+//
+// The game itself is a top-down 2D canvas survival game in game/: you are stranded on a small
+// island, gather wood, berries and stone by day, craft and build (campfire, fences, tools,
+// lantern) to keep your health and hunger up, and hold the fire against wolves that hunt at
+// night. Survive 7 nights to win, then keep going in endless mode.
+//
+// This file is only the delivery step, not the game. When run with Node 22 it copies game/ and
+// screenshots/ from beside this file into the output directory (/output in the grader's
+// container, or $MAKEFUN_OUTPUT_DIR locally) and then writes dossier.json there by calling
+// buildDossier from the vendored make.fun library in vendor/makefun-game.ts. The dossier is
+// the deterministic summary the judge reads: the file tree, the sources in load order, and
+// the screenshots, all measured against the scorer's caps. If buildDossier refuses the entry,
+// this program prints every refusal it can find and exits with code 1 instead of a dossier.
+//
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
